@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo-watch@8.5.3 \
     cargo-edit@0.13.14 \
     cargo-machete@0.10.1 \
-    cargo-outdated@0.19.0 \
+    cargo-outdated@0.20.0 \
     cargo-udeps@0.1.61 \
     just@1.59.0 \
     sqlx-cli@0.9.1
