@@ -4,7 +4,20 @@ version = "0.0.3"
 edition = "2024"
 
 [dependencies]
+brush-parser = "=0.5.0"
 clap = { version = "=4.6.10", features = ["derive"] }
+hex = "=0.4.3"
+serde_json = "=1.0.154"
+sha2 = "=0.11.3"
+thiserror = "=2.0.21"
+tokio = { version = "=1.54.1", features = [
+  "fs",
+  "io-util",
+  "io-std",
+  "rt",
+  "macros",
+] }
+tracing = "=0.1.44"
 
 [build-dependencies]
 thiserror = "=2.0.21"
@@ -77,3 +90,6 @@ opt-level = 2
 lto = false
 codegen-units = 16
 incremental = true
+
+[dev-dependencies]
+tempfile = "=3.27.0"

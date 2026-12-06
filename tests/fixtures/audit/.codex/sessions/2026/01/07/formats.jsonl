@@ -1,0 +1,10 @@
+{"type":"session_meta","payload":{"cwd":"/synthetic/formats"}}
+{"type":"response_item","timestamp":"2026-01-07T03:04:01Z","payload":{"type":"function_call","name":"exec_command","call_id":"exec","arguments":"{\"cmd\":\"chrome-cli pages\"}"}}
+{"type":"response_item","timestamp":"2026-01-07T03:04:02Z","payload":{"type":"function_call","name":"shell_command","call_id":"shell","arguments":"{\"command\":\"chrome-cli pages\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"exec","output":"Process exited with code 0"}}
+{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"shell","output":"Process exited with code 0"}}
+{"type":"event_msg","payload":{"type":"exec_command_end","call_id":"shell","exit_code":8}}
+{"type":"response_item","timestamp":"2026-01-07T03:04:03Z","payload":{"type":"custom_tool_call","name":"shell_command","call_id":"opaque","input":"chrome-cli pages"}}
+{"type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"exec","input":"opaque fixture input"}}
+{"type":"event_msg","payload":{"type":"exec_command_end","call_id":"exec","exit_code":0}}
+{"type":"response_item","timestamp":"2026-01-07T03:04:04Z","payload":{"type":"function_call","namespace":"mcp__fixture","name":"exec_command","call_id":"opaque-function","arguments":"{\"cmd\":\"chrome-cli pages\"}"}}

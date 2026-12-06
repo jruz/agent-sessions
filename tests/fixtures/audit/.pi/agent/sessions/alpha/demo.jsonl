@@ -1,0 +1,5 @@
+{"type":"session","id":"private-session-id","cwd":"/synthetic/alpha"}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"shared","name":"bash","arguments":{"command":"FLAG=fixture-secret sandbox /usr/bin/chrome-cli navigate 'https://example.invalid/?token=fixture-secret' --session fixture-session-secret"}},{"type":"toolCall","id":"echo","name":"bash","arguments":{"command":"echo chrome-cli; cat ./chrome-cli; command -v chrome-cli"}},{"type":"toolCall","id":"file","name":"read","arguments":{"path":"chrome-cli"}}]},"timestamp":"2026-01-02T03:04:05Z"}
+{"type":"message","message":{"role":"toolResult","toolCallId":"shared","details":{"exitCode":2},"content":[{"type":"text","text":"fixture-output-secret"}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"retry","name":"bash","arguments":{"command":"chrome-cli navigate 'https://example.invalid/?token=fixture-secret' --port 19222"}}]},"timestamp":"2026-01-02T03:04:06Z"}
+{"type":"message","message":{"role":"toolResult","toolCallId":"retry","isError":false}}

@@ -1,0 +1,2 @@
+{"type":"assistant","cwd":"/synthetic/beta","timestamp":"2026-01-03T03:04:05.001Z","message":{"content":[{"type":"tool_use","id":"shared","name":"Bash","input":{"command":"command -- 'chrome-cli' list tabs | head"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"shared","content":"fixture-output-secret"}]}}

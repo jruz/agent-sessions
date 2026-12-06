@@ -1,0 +1,9 @@
+{"type":"session_meta","payload":{"cwd":"/synthetic/gamma"}}
+{"type":"response_item","timestamp":"2026-01-04T03:04:05Z","payload":{"type":"function_call","name":"exec_command","call_id":"shared","arguments":"{\"cmd\":\"bash -lc 'chrome-cli reload'\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"shared","output":{"exit_code":0,"is_error":false,"text":"fixture-output-secret"}}}
+{"type":"response_item","timestamp":"2026-01-04T03:04:06Z","payload":{"type":"function_call","name":"exec_command","call_id":"conflict","arguments":"{\"cmd\":\"chrome-cli close 33\"}"}}
+{"type":"event_msg","payload":{"type":"exec_command_end","call_id":"conflict","exit_code":0}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"conflict","status":"failed"}}}
+{"type":"event_msg","payload":{"type":"exec_command_end","call_id":"verified","exit_code":0}}
+{"type":"response_item","timestamp":"2026-01-04T03:04:07Z","payload":{"type":"function_call","name":"exec_command","call_id":"verified","arguments":"{\"cmd\":\"chrome-cli list tabs\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"verified","output":"Process exited with code 2"}}

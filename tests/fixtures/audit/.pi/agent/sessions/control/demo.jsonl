@@ -1,0 +1,9 @@
+{"type":"session","cwd":"/synthetic/control"}
+{"type":"message","timestamp":"2026-01-06T03:04:01Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"sub","name":"bash","arguments":{"command":"s=$(chrome-cli launch)"}}]}}
+{"type":"message","timestamp":"2026-01-06T03:04:02Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"branch","name":"bash","arguments":{"command":"if true; then chrome-cli reload; elif false; then chrome-cli pages; else chrome-cli back; fi"}}]}}
+{"type":"message","timestamp":"2026-01-06T03:04:03Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"loop","name":"bash","arguments":{"command":"for item in one; do chrome-cli pages; done; while false; do chrome-cli reload; done; until true; do chrome-cli back; done"}}]}}
+{"type":"message","timestamp":"2026-01-06T03:04:04Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"match","name":"bash","arguments":{"command":"echo \"$(chrome-cli launch)\""}}]}}
+{"type":"message","timestamp":"2026-01-06T03:04:05Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"false","name":"bash","arguments":{"command":"echo '$(chrome-cli launch)'; env 'a-b=/tmp/chrome-cli' printenv"}}]}}
+{"type":"message","timestamp":"2026-01-06T03:04:06Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"env","name":"bash","arguments":{"command":"env 'a-b=/tmp/unrelated' chrome-cli pages"}}]}}
+{"type":"message","timestamp":"2026-01-06T03:04:07Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"duplicate","name":"read","arguments":{"path":"fixture"}},{"type":"toolCall","id":"duplicate","name":"bash","arguments":{"command":"chrome-cli launch"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"duplicate","isError":false}}

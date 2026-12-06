@@ -1,14 +1,16 @@
 use crate::utils::binary::{run, stderr, stdout};
 
 #[test]
-fn describes_template() {
+fn describes_audit_commands() {
     let output = run(&["--help"]);
     assert!(output.status.success());
     let help = stdout(&output);
     assert!(help.contains("agent-sessions"));
     assert!(help.contains("--help"));
     assert!(help.contains("--version"));
-    assert!(help.contains("version  Show version and build metadata"));
+    assert!(help.contains("Find recorded executable requests"));
+    assert!(help.contains("Show redacted arguments for nearby requests"));
+    assert!(help.contains("Show version and build metadata"));
 }
 
 #[test]

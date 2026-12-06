@@ -1,0 +1,4 @@
+{"type":"session","cwd":"/synthetic/redaction"}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"terminator","name":"bash","arguments":{"command":"chrome-cli navigate https://example.invalid --init-script '--port' --session 'fixture-session' -- --port 'fixture-port'"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"flag-shaped-value","name":"bash","arguments":{"command":"chrome-cli navigate https://example.invalid --session '--' --timeout 5s"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"unknown-option","name":"bash","arguments":{"command":"chrome-cli navigate https://example.invalid --fixture-private --port 'fixture-port'"}}]}}

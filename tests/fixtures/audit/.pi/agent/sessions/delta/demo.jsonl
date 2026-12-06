@@ -1,0 +1,3 @@
+{"type":"session","cwd":"/synthetic/delta"}
+{"type":"message","timestamp":"2026-01-05T03:04:05Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"shared","name":"bash","arguments":{"command":"'chrome-cli' reload"}},{"type":"toolCall","id":"contradiction","name":"bash","arguments":{"command":"chrome-cli close 33"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"contradiction","isError":false,"details":{"exitCode":1}}}

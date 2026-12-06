@@ -18,6 +18,7 @@ pub fn text() -> &'static str {
 pub fn run() -> Output {
     let text = text();
     Output {
+        diagnostics: Vec::new(),
         success: true,
         text: format!("{} {text}\n", env!("CARGO_PKG_NAME")),
     }
