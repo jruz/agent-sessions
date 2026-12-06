@@ -1,5 +1,5 @@
 [package]
-name = "template-rs"
+name = "agent-sessions"
 version = "0.0.3"
 edition = "2024"
 
