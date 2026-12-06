@@ -11,19 +11,6 @@ const FILES = [
 const VERSION = '0.2.0'
 
 
-def main []: nothing -> nothing {
-    test-bump-triggers-manual-pipeline
-    test-bump-rejects-invalid-kind
-    test-manifest-generate
-    test-release-rebuilds-once-if-main-advances
-    test-release-stops-if-main-advances-twice
-    test-release-does-not-retry-unrelated-push-errors
-    test-release-does-not-push-if-upload-fails
-    test-release-resumes-after-push-without-rebuilding
-    print '8 release regression tests passed'
-}
-
-
 def fixture []: nothing -> record {
     let root = (mktemp --directory)
     let repo = ($root | path join project)
@@ -34,6 +21,8 @@ def fixture []: nothing -> record {
     cp $MOCK ($root | path join bin gh)
     cd $repo
     ^git init --quiet --initial-branch=main
+    assert not ($repo | path join .git inherited-template-marker | path exists)
+    assert not ($remote | path join inherited-template-marker | path exists)
     ^git config user.name Fixture
     ^git config user.email fixture@example.com
     ^git config commit.gpgsign false
@@ -149,7 +138,7 @@ def writes [f: record]: nothing -> list<list<string>> {
 }
 
 
-def test-bump-triggers-manual-pipeline []: nothing -> nothing {
+export def test-bump-triggers-manual-pipeline []: nothing -> nothing {
     let cwd = $env.PWD
     let f = fixture
     cd $f.repo
@@ -181,7 +170,7 @@ def test-bump-triggers-manual-pipeline []: nothing -> nothing {
 }
 
 
-def test-bump-rejects-invalid-kind []: nothing -> nothing {
+export def test-bump-rejects-invalid-kind []: nothing -> nothing {
     let f = fixture
     let result = (invoke $f [bump typo])
     assert equal $result.exit_code 1
@@ -190,7 +179,7 @@ def test-bump-rejects-invalid-kind []: nothing -> nothing {
 }
 
 
-def test-manifest-generate []: nothing -> nothing {
+export def test-manifest-generate []: nothing -> nothing {
     let f = fixture
     let digest = 'sha256:0000000000000000000000000000000000000000000000000000000000000000'
     let assets = ($FILES | each {|name| {name: $name, digest: $digest} })
@@ -207,7 +196,7 @@ def test-manifest-generate []: nothing -> nothing {
 }
 
 
-def test-release-rebuilds-once-if-main-advances []: nothing -> nothing {
+export def test-release-rebuilds-once-if-main-advances []: nothing -> nothing {
     let f = fixture
     let result = (invoke $f [publish $VERSION] --advances 1)
     assert equal $result.exit_code 0 $result.stderr
@@ -229,7 +218,7 @@ def test-release-rebuilds-once-if-main-advances []: nothing -> nothing {
 }
 
 
-def test-release-stops-if-main-advances-twice []: nothing -> nothing {
+export def test-release-stops-if-main-advances-twice []: nothing -> nothing {
     let f = fixture
     let result = (invoke $f [publish $VERSION] --advances 2)
     assert equal $result.exit_code 1
@@ -242,9 +231,11 @@ def test-release-stops-if-main-advances-twice []: nothing -> nothing {
 }
 
 
-def test-release-does-not-retry-unrelated-push-errors []: nothing -> nothing {
+export def test-release-does-not-retry-unrelated-push-errors []: nothing -> nothing {
     let f = fixture
-    let hook = ($f.remote | path join hooks pre-receive)
+    let hooks = ($f.remote | path join hooks)
+    mkdir $hooks
+    let hook = ($hooks | path join pre-receive)
     '#!/bin/sh
 exit 1
 ' | save $hook
@@ -259,7 +250,7 @@ exit 1
 }
 
 
-def test-release-does-not-push-if-upload-fails []: nothing -> nothing {
+export def test-release-does-not-push-if-upload-fails []: nothing -> nothing {
     let f = fixture
     let result = (invoke $f [publish $VERSION] --mode upload-fails)
     assert equal $result.exit_code 17
@@ -269,7 +260,7 @@ def test-release-does-not-push-if-upload-fails []: nothing -> nothing {
 }
 
 
-def test-release-resumes-after-push-without-rebuilding []: nothing -> nothing {
+export def test-release-resumes-after-push-without-rebuilding []: nothing -> nothing {
     let f = fixture
     let interrupted = (invoke $f [publish $VERSION] --mode interrupt)
     assert equal $interrupted.exit_code 130 $interrupted.stderr
@@ -280,6 +271,7 @@ def test-release-resumes-after-push-without-rebuilding []: nothing -> nothing {
     ^git --git-dir $f.remote update-ref refs/heads/main $next $commit
     let retry = ($f.root | path join retry)
     ^git clone --quiet --depth=1 $"file://($f.remote)" $retry
+    assert not ($retry | path join .git inherited-template-marker | path exists)
     rm $"($f.state).calls"
     let resumed = (invoke $f [publish $VERSION] --repo $retry)
     assert equal $resumed.exit_code 0 $resumed.stderr

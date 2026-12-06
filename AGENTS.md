@@ -43,4 +43,4 @@
 - `just release bump <patch|minor|major>` starts a Woodpecker release using the Cargo version on `origin/main`.
 - Retry the same Woodpecker run to resume an interrupted publication without bumping the version again.
 - `just release delete <tag>` deletes a published release and its tag.
-- `nu tests/release/release.test.nu` runs the release workflow regression tests.
+- `nu tests/release/run.nu` runs the release workflow regression tests.
