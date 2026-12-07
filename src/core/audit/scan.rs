@@ -1,10 +1,10 @@
-use std::collections::VecDeque;
 use std::{env, io, path};
 
 use sha2::Digest as _;
 use tokio::task;
 
-use crate::core::audit::{provider, transcript, view};
+use crate::core::audit::{transcript, view};
+use crate::core::sessions;
 
 const READ_LIMIT: usize = 8;
 
@@ -24,18 +24,12 @@ pub enum Error {
     Command,
     #[error("cannot resolve the current directory")]
     CurrentDirectory(#[source] io::Error),
-    #[error("HOME must name an absolute directory")]
-    Home,
+    #[error(transparent)]
+    Home(#[from] sessions::Error),
     #[error("attempt reference not found")]
     NotFound,
     #[error("invalid attempt reference")]
     Reference,
-}
-
-struct Source {
-    agent: provider::Agent,
-    path: path::PathBuf,
-    relative: path::PathBuf,
 }
 
 pub struct Report {
@@ -104,10 +98,7 @@ pub async fn run(query: &Query) -> Result<Report, Error> {
         }
         Query::Tools { .. } => None,
     };
-    let home = env::var_os("HOME")
-        .map(path::PathBuf::from)
-        .filter(|home| home.is_absolute())
-        .ok_or(Error::Home)?;
+    let home = sessions::home()?;
     let mut issues = Vec::new();
     let sources = discover(&home, selected, &mut issues).await;
     let mut rows = Vec::new();
@@ -134,7 +125,7 @@ pub async fn run(query: &Query) -> Result<Report, Error> {
         }
         match tasks.join_next().await {
             Some(Ok((source, session, transcript))) => {
-                let agent = provider::label(source.agent);
+                let agent = sessions::label(source.agent);
                 let diagnostics = transcript
                     .issues
                     .into_iter()
@@ -176,9 +167,9 @@ pub fn require_match(query: &Query, report: &Report) -> Result<(), Error> {
     Ok(())
 }
 
-fn session_id(source: &Source) -> String {
+fn session_id(source: &sessions::Source) -> String {
     let mut hash = sha2::Sha256::new();
-    let agent = provider::label(source.agent);
+    let agent = sessions::label(source.agent);
     let relative = source.relative.as_os_str().as_encoded_bytes();
     hash.update(agent);
     hash.update([0]);
@@ -191,103 +182,18 @@ async fn discover(
     home: &path::Path,
     selected: Option<&str>,
     issues: &mut Vec<String>,
-) -> Vec<Source> {
+) -> Vec<sessions::Source> {
     let mut files = Vec::new();
     for agent in [
-        provider::Agent::Pi,
-        provider::Agent::Claude,
-        provider::Agent::Codex,
+        sessions::Agent::Pi,
+        sessions::Agent::Claude,
+        sessions::Agent::Codex,
     ] {
-        let provider_root = provider::root(agent);
-        let root = home.join(provider_root);
-        let mut pending = VecDeque::from([path::PathBuf::new()]);
-        while let Some(relative) = pending.pop_front() {
-            let directory = root.join(&relative);
-            let mut entries = match tokio::fs::read_dir(&directory).await {
-                Ok(entries) => entries,
-                Err(error) => {
-                    let kind = error.kind();
-                    if !(relative.as_os_str().is_empty() && kind == io::ErrorKind::NotFound) {
-                        let issue = path_issue("list", &directory, kind);
-                        issues.push(issue);
-                    }
-                    continue;
-                }
-            };
-            loop {
-                match entries.next_entry().await {
-                    Ok(Some(entry)) => {
-                        add_entry(
-                            entry,
-                            agent,
-                            &relative,
-                            selected,
-                            &mut pending,
-                            &mut files,
-                            issues,
-                        )
-                        .await;
-                    }
-                    Ok(None) => break,
-                    Err(error) => {
-                        let kind = error.kind();
-                        let issue = path_issue("list", &directory, kind);
-                        issues.push(issue);
-                        break;
-                    }
-                }
-            }
-        }
+        let sources = sessions::discover(home, agent, issues).await;
+        let matches = sources
+            .into_iter()
+            .filter(|source| selected.is_none_or(|session| session == session_id(source)));
+        files.extend(matches);
     }
     files
-}
-
-async fn add_entry(
-    entry: tokio::fs::DirEntry,
-    agent: provider::Agent,
-    directory: &path::Path,
-    selected: Option<&str>,
-    pending: &mut VecDeque<path::PathBuf>,
-    files: &mut Vec<Source>,
-    issues: &mut Vec<String>,
-) {
-    let name = entry.file_name();
-    let relative = directory.join(name);
-    let extension = std::ffi::OsStr::new("jsonl");
-    match entry.file_type().await {
-        Ok(kind) if kind.is_dir() => pending.push_back(relative),
-        Ok(kind) if !kind.is_symlink() && relative.extension() == Some(extension) => {
-            let path = entry.path();
-            match entry.metadata().await {
-                Ok(metadata) if metadata.is_file() => {
-                    let source = Source {
-                        agent,
-                        path,
-                        relative,
-                    };
-                    if selected.is_none_or(|session| session == session_id(&source)) {
-                        files.push(source);
-                    }
-                }
-                Ok(_) => (),
-                Err(error) => {
-                    let reason = error.kind();
-                    let issue = path_issue("inspect", &path, reason);
-                    issues.push(issue);
-                }
-            }
-        }
-        Ok(_) => (),
-        Err(error) => {
-            let path = entry.path();
-            let kind = error.kind();
-            let issue = path_issue("inspect", &path, kind);
-            issues.push(issue);
-        }
-    }
-}
-
-fn path_issue(action: &str, path: &path::Path, kind: io::ErrorKind) -> String {
-    let name = crate::utils::output::path_text(path);
-    format!("cannot {action} {name}: {kind}")
 }

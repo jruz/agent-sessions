@@ -1,14 +1,11 @@
 use std::collections::{HashMap, HashSet};
-use std::{io, path};
+use std::path;
 
 use sha2::Digest as _;
 
-use tokio::io::AsyncBufReadExt as _;
-
-use crate::core::audit::provider::{self, Agent, Event, Outcome};
+use crate::core::audit::provider::{self, Event, Outcome};
+use crate::core::{jsonl, sessions};
 use crate::libs::shell;
-
-const RECORD_LIMIT: usize = 1024 * 1024;
 
 pub struct Attempt {
     pub arguments: Vec<&'static str>,
@@ -32,30 +29,17 @@ struct Records {
     attempts: Vec<(String, Attempt)>,
     evidence: HashMap<String, Outcome>,
     ids: HashSet<String>,
-    issues: Vec<String>,
     project: Option<path::PathBuf>,
     repeated: HashSet<String>,
 }
 
-#[derive(Debug, thiserror::Error)]
-enum Error {
-    #[error("invalid record envelope")]
-    Envelope,
-    #[error("invalid JSON record")]
-    Json(#[from] serde_json::Error),
-}
-
 #[tracing::instrument(skip_all)]
-pub async fn read(agent: Agent, file: &path::Path, command: Option<&str>) -> Transcript {
+pub async fn read(agent: sessions::Agent, file: &path::Path, command: Option<&str>) -> Transcript {
     let mut records = Records::default();
-    match tokio::fs::File::open(file).await {
-        Ok(file) => read_lines(agent, file, command, &mut records).await,
-        Err(error) => records.issues.push(format!(
-            "cannot open {}: {}",
-            crate::utils::output::path_text(file),
-            error.kind()
-        )),
-    }
+    let issues = jsonl::read_with_bytes(file, |value, line, bytes, issues| {
+        record(agent, value, bytes, line, command, &mut records, issues);
+    })
+    .await;
     let attempts = records
         .attempts
         .into_iter()
@@ -68,100 +52,24 @@ pub async fn read(agent: Agent, file: &path::Path, command: Option<&str>) -> Tra
             attempt
         })
         .collect();
-    Transcript {
-        attempts,
-        issues: records.issues,
-    }
-}
-
-async fn read_lines(
-    agent: Agent,
-    file: tokio::fs::File,
-    command: Option<&str>,
-    records: &mut Records,
-) {
-    let mut reader = tokio::io::BufReader::new(file);
-    let mut bytes = Vec::new();
-    let mut line = 0;
-    loop {
-        bytes.clear();
-        match read_record(&mut reader, &mut bytes).await {
-            Ok(None) => break,
-            Ok(Some(oversized)) => {
-                line += 1;
-                if oversized {
-                    records
-                        .issues
-                        .push(format!("line {line}: record exceeds {RECORD_LIMIT} bytes"));
-                    continue;
-                }
-                if !bytes.iter().all(u8::is_ascii_whitespace)
-                    && let Err(error) = record(agent, &bytes, line, command, records)
-                {
-                    records.issues.push(format!("line {line}: {error}"));
-                }
-            }
-            Err(error) => {
-                records
-                    .issues
-                    .push(format!("cannot read after line {line}: {:?}", error.kind()));
-                break;
-            }
-        }
-    }
-}
-
-async fn read_record(
-    reader: &mut tokio::io::BufReader<tokio::fs::File>,
-    bytes: &mut Vec<u8>,
-) -> io::Result<Option<bool>> {
-    let mut oversized = false;
-    loop {
-        let chunk = reader.fill_buf().await?;
-        if chunk.is_empty() {
-            let status = (oversized || !bytes.is_empty()).then_some(oversized);
-            return Ok(status);
-        }
-        let newline = chunk.iter().position(|byte| *byte == b'\n');
-        let length = match newline {
-            Some(end) => end,
-            None => chunk.len(),
-        };
-        if !oversized && let Some(part) = chunk.get(..length) {
-            if bytes.len() + part.len() <= RECORD_LIMIT {
-                bytes.extend_from_slice(part);
-            } else {
-                oversized = true;
-            }
-        }
-        let terminated = newline.is_some();
-        let delimiter = usize::from(terminated);
-        reader.consume(length + delimiter);
-        if terminated {
-            break;
-        }
-    }
-    let status = Some(oversized);
-    Ok(status)
+    Transcript { attempts, issues }
 }
 
 fn record(
-    agent: Agent,
+    agent: sessions::Agent,
+    value: &serde_json::Value,
     bytes: &[u8],
     line: usize,
     command: Option<&str>,
     records: &mut Records,
-) -> Result<(), Error> {
-    let value = serde_json::from_slice(bytes)?;
-    if provider::text(&value, "type").is_none() {
-        return Err(Error::Envelope);
-    }
-    if let Some(project) = provider::project(agent, &value) {
+    issues: &mut Vec<String>,
+) {
+    if let Some(project) = provider::project(agent, value) {
         let normalized = crate::utils::output::normalize_path(project);
         records.project = Some(normalized);
     }
-    let time = provider::text(&value, "timestamp").filter(|value| timestamp(value));
-    let events = provider::events(agent, &value);
+    let time = jsonl::text(value, "timestamp").filter(|value| timestamp(value));
+    let events = provider::events(agent, value);
     let mut request = None;
     for (event, item) in events.into_iter().enumerate() {
         match item {
@@ -178,7 +86,7 @@ fn record(
                     Ok(Some(source)) => source,
                     Ok(None) => continue,
                     Err(error) => {
-                        records.issues.push(format!("line {line}: {error}"));
+                        issues.push(format!("line {line}: {error}"));
                         continue;
                     }
                 };
@@ -207,7 +115,7 @@ fn record(
                             }
                         }
                     }
-                    Err(error) => records.issues.push(format!("line {line}: {error}")),
+                    Err(error) => issues.push(format!("line {line}: {error}")),
                 }
             }
             Event::Evidence { id, outcome } => {
@@ -224,7 +132,6 @@ fn record(
             }
         }
     }
-    Ok(())
 }
 
 fn timestamp(value: &str) -> bool {

@@ -1,0 +1,9 @@
+{"type":"user","message":{"role":"user","content":"Inspect the logs."},"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","text":"hidden-reasoning"},{"type":"text","text":"I’ll take a look."},{"type":"tool_use","input":{"command":"hidden-command"}}]},"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":[{"type":"text","text":"hidden-output"}]},{"type":"text","text":"<system-reminder>hidden-context</system-reminder>"}]},"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"hidden-sidechain"}]},"isSidechain":true,"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"user","message":{"role":"user","content":"hidden-meta"},"isMeta":true,"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"user","message":{"role":"user","content":"hidden-compaction"},"isCompactSummary":true,"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"user","message":{"role":"user","content":"<local-command-stdout>hidden-command-output</local-command-stdout>"},"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Just the summary.\nNo raw logs."}]},"sessionId":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"All clear."}]},"sessionId":"12345678-9abc-4def-8123-456789abcdef"}

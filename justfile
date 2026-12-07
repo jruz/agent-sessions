@@ -28,6 +28,18 @@ test:
 run *ARGS='':
     just rust::run {{ ARGS }}
 
+skill-sync:
+    #!/usr/bin/env nu
+    use std/log
+    let skills = ($env.HOME | path join dev projects agent-config skills)
+    let target = ($skills | path join agent-sessions)
+    let types = [$skills $target] | each {|dir| $dir | path type }
+    if "symlink" in $types {
+        log error "Refusing to sync through a skill directory symlink"
+        exit 1
+    }
+    ^rsync --archive --delete skills/agent-sessions/ $target
+
 [positional-arguments]
 release +ARGS:
     nu scripts/release.nu "$@"

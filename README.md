@@ -1,6 +1,20 @@
 # agent-sessions
 
-Search local coding-agent sessions and audit tool use across projects.
+Read local coding-agent conversations and audit tool use across projects.
+
+## Read a conversation
+
+```sh
+agent-sessions conversation --agent pi --session "$SESSION_UUID"
+```
+
+Choose `pi`, `claude`, or `codex`. The output contains user and assistant text in recorded order. It omits tool calls, tool results, reasoning, and non-text attachments.
+
+Text is not redacted.
+
+Run `just skill-sync` to copy the [agent-sessions skill](skills/agent-sessions/SKILL.md) into your local `agent-config` checkout.
+
+## Audit tool use
 
 ```sh
 agent-sessions tools --command chrome-cli

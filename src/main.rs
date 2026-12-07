@@ -6,11 +6,11 @@ mod utils;
 use std::process::ExitCode;
 
 use clap::Parser as _;
-use commands::{show, tools, version};
+use commands::{conversation, show, tools, version};
 use utils::output::Output;
 
 #[derive(Debug, clap::Parser)]
-#[command(version = version::text(), about = "Audit local coding-agent tool use across projects")]
+#[command(version = version::text(), about = "Read local coding-agent conversations and audit tool use")]
 struct Arguments {
     #[command(subcommand)]
     command: Option<Command>,
@@ -18,6 +18,8 @@ struct Arguments {
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
+    #[command(about = "Read user and assistant messages from a local session")]
+    Conversation(conversation::Arguments),
     #[command(about = "Show redacted arguments for nearby requests")]
     Show(show::Arguments),
     #[command(about = "Find recorded executable requests")]
@@ -28,6 +30,7 @@ enum Command {
 
 async fn run(command: Command) -> Output {
     match command {
+        Command::Conversation(arguments) => conversation::run(arguments).await,
         Command::Tools(arguments) => tools::run(arguments).await,
         Command::Show(arguments) => show::run(arguments).await,
         Command::Version => version::run(),

@@ -2,12 +2,7 @@ use std::path;
 
 use serde_json::Value;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Agent {
-    Claude,
-    Codex,
-    Pi,
-}
+use crate::core::{jsonl, sessions};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -33,29 +28,15 @@ pub enum Error {
     Arguments(#[from] serde_json::Error),
 }
 
-pub fn label(agent: Agent) -> &'static str {
-    match agent {
-        Agent::Pi => "pi",
-        Agent::Claude => "claude",
-        Agent::Codex => "codex",
-    }
-}
-
-pub fn root(agent: Agent) -> &'static str {
-    match agent {
-        Agent::Pi => ".pi/agent/sessions",
-        Agent::Claude => ".claude/projects",
-        Agent::Codex => ".codex/sessions",
-    }
-}
-
-pub fn project(agent: Agent, record: &Value) -> Option<&path::Path> {
-    let kind = text(record, "type")?;
+pub fn project(agent: sessions::Agent, record: &Value) -> Option<&path::Path> {
+    let kind = jsonl::text(record, "type")?;
     let cwd = match (agent, kind) {
-        (Agent::Pi, "session") | (Agent::Claude, "assistant" | "user") => text(record, "cwd"),
-        (Agent::Codex, "session_meta" | "turn_context") => {
+        (sessions::Agent::Pi, "session") | (sessions::Agent::Claude, "assistant" | "user") => {
+            jsonl::text(record, "cwd")
+        }
+        (sessions::Agent::Codex, "session_meta" | "turn_context") => {
             let payload = record.get("payload")?;
-            text(payload, "cwd")
+            jsonl::text(payload, "cwd")
         }
         _ => None,
     }?;
@@ -63,18 +44,14 @@ pub fn project(agent: Agent, record: &Value) -> Option<&path::Path> {
     cwd.is_absolute().then_some(cwd)
 }
 
-pub fn events(agent: Agent, record: &Value) -> Vec<Event<'_>> {
+pub fn events(agent: sessions::Agent, record: &Value) -> Vec<Event<'_>> {
     let mut events = Vec::new();
     match agent {
-        Agent::Pi => pi(record, &mut events),
-        Agent::Claude => claude(record, &mut events),
-        Agent::Codex => codex(record, &mut events),
+        sessions::Agent::Pi => pi(record, &mut events),
+        sessions::Agent::Claude => claude(record, &mut events),
+        sessions::Agent::Codex => codex(record, &mut events),
     }
     events
-}
-
-pub fn text<'value>(value: &'value Value, key: &str) -> Option<&'value str> {
-    value.get(key)?.as_str()
 }
 
 fn boolean(value: bool) -> Outcome {
@@ -116,13 +93,13 @@ fn add_call<'record>(
 fn pi<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
     let Some(message) = record
         .get("message")
-        .filter(|_| text(record, "type") == Some("message"))
+        .filter(|_| jsonl::text(record, "type") == Some("message"))
     else {
         return;
     };
-    match text(message, "role") {
+    match jsonl::text(message, "role") {
         Some("toolResult") => {
-            let Some(id) = text(message, "toolCallId") else {
+            let Some(id) = jsonl::text(message, "toolCallId") else {
                 return;
             };
             let flag = message.get("isError").and_then(Value::as_bool).map(boolean);
@@ -137,9 +114,9 @@ fn pi<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
         }
         Some("assistant") => {
             for block in blocks(message) {
-                if text(block, "type") == Some("toolCall") {
-                    let id = text(block, "id");
-                    let command = if text(block, "name") == Some("bash") {
+                if jsonl::text(block, "type") == Some("toolCall") {
+                    let id = jsonl::text(block, "id");
+                    let command = if jsonl::text(block, "name") == Some("bash") {
                         block.pointer("/arguments/command").and_then(Value::as_str)
                     } else {
                         None
@@ -165,10 +142,10 @@ fn claude<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
         return;
     };
     for block in blocks(message) {
-        match (text(record, "type"), text(block, "type")) {
+        match (jsonl::text(record, "type"), jsonl::text(block, "type")) {
             (Some("assistant"), Some("tool_use")) => {
-                let id = text(block, "id");
-                let command = if text(block, "name") == Some("Bash") {
+                let id = jsonl::text(block, "id");
+                let command = if jsonl::text(block, "name") == Some("Bash") {
                     block.pointer("/input/command").and_then(Value::as_str)
                 } else {
                     None
@@ -176,7 +153,7 @@ fn claude<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
                 add_call(events, id, command);
             }
             (Some("user"), Some("tool_result")) => {
-                if let Some(id) = text(block, "tool_use_id") {
+                if let Some(id) = jsonl::text(block, "tool_use_id") {
                     let outcome = match block.get("is_error") {
                         Some(value) => value.as_bool().map(boolean),
                         None => Some(Outcome::Success),
@@ -191,7 +168,7 @@ fn claude<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
 
 fn codex<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
     if let Some(payload) = record.get("payload") {
-        let kind = text(record, "type");
+        let kind = jsonl::text(record, "type");
         codex_payload(kind, payload, events);
     }
 }
@@ -201,8 +178,8 @@ fn codex_payload<'record>(
     payload: &'record Value,
     events: &mut Vec<Event<'record>>,
 ) {
-    let id = text(payload, "call_id");
-    match (kind, text(payload, "type")) {
+    let id = jsonl::text(payload, "call_id");
+    match (kind, jsonl::text(payload, "type")) {
         (Some("response_item"), Some("function_call")) => {
             if let Some(id) = id {
                 let command = codex_command(payload);
@@ -229,18 +206,21 @@ fn codex_payload<'record>(
 }
 
 fn codex_command(payload: &Value) -> Result<Option<String>, Error> {
-    let key = match (text(payload, "namespace"), text(payload, "name")) {
+    let key = match (
+        jsonl::text(payload, "namespace"),
+        jsonl::text(payload, "name"),
+    ) {
         (None | Some("functions"), Some("exec_command" | "functions.exec_command")) => Some("cmd"),
         (None | Some("functions"), Some("shell_command" | "functions.shell_command")) => {
             Some("command")
         }
         _ => None,
     };
-    let arguments = text(payload, "arguments");
+    let arguments = jsonl::text(payload, "arguments");
     let command = match (key, arguments) {
         (Some(key), Some(arguments)) => {
             let arguments: Value = serde_json::from_str(arguments)?;
-            text(&arguments, key).map(str::to_string)
+            jsonl::text(&arguments, key).map(str::to_string)
         }
         _ => None,
     };
@@ -248,10 +228,10 @@ fn codex_command(payload: &Value) -> Result<Option<String>, Error> {
 }
 
 fn codex_item<'record>(item: &'record Value, events: &mut Vec<Event<'record>>) {
-    if text(item, "type") != Some("CommandExecution") {
+    if jsonl::text(item, "type") != Some("CommandExecution") {
         return;
     }
-    let (Some(id), Some(status)) = (text(item, "id"), text(item, "status")) else {
+    let (Some(id), Some(status)) = (jsonl::text(item, "id"), jsonl::text(item, "status")) else {
         return;
     };
     let outcome = match status {

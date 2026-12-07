@@ -1,7 +1,8 @@
 use std::path;
 
-use crate::core::audit::provider::{self, Agent, Outcome};
+use crate::core::audit::provider::Outcome;
 use crate::core::audit::transcript::Attempt;
+use crate::core::sessions;
 
 pub fn reference(session: &str, attempt: &Attempt) -> String {
     let request = hex::encode(attempt.request);
@@ -11,7 +12,7 @@ pub fn reference(session: &str, attempt: &Attempt) -> String {
     )
 }
 
-pub fn row(agent: Agent, session: &str, attempt: &Attempt) -> String {
+pub fn row(agent: sessions::Agent, session: &str, attempt: &Attempt) -> String {
     let project = match &attempt.project {
         Some(project) => crate::utils::output::path_text(project),
         None => "unknown".to_string(),
@@ -27,13 +28,13 @@ pub fn row(agent: Agent, session: &str, attempt: &Attempt) -> String {
     };
     format!(
         "{}\t{project}\t{session}\t{time}\t{outcome}\t{}",
-        provider::label(agent),
+        sessions::label(agent),
         reference(session, attempt)
     )
 }
 
 pub fn tools(
-    agent: Agent,
+    agent: sessions::Agent,
     session: &str,
     project: Option<&path::Path>,
     attempts: &[Attempt],
@@ -45,7 +46,12 @@ pub fn tools(
         .collect()
 }
 
-pub fn show(agent: Agent, session: &str, target: &str, attempts: &[Attempt]) -> Vec<String> {
+pub fn show(
+    agent: sessions::Agent,
+    session: &str,
+    target: &str,
+    attempts: &[Attempt],
+) -> Vec<String> {
     let Some(focus) = attempts
         .iter()
         .find(|attempt| reference(session, attempt) == target)

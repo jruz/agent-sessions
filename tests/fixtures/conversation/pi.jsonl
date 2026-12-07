@@ -1,0 +1,8 @@
+{"type":"session","id":"12345678-9abc-4def-8123-456789abcdef"}
+{"type":"message","message":{"role":"user","content":"Inspect the logs."}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"thinking","text":"hidden-reasoning"},{"type":"text","text":"I’ll take a look."},{"type":"toolCall","arguments":{"command":"hidden-command"}}]}}
+{"type":"message","message":{"role":"toolResult","content":[{"type":"text","text":"hidden-output"}]}}
+{"type":"custom_message","content":"hidden-metadata"}
+{"type":"message","message":{"role":"system","content":"hidden-system"}}
+{"type":"message","message":{"role":"user","content":[{"type":"image","text":"hidden-image"},{"type":"text","text":"Just the summary.\nNo raw logs."}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"All clear."}]}}

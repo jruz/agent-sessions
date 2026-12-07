@@ -1,0 +1,9 @@
+{"type":"session_meta","payload":{"id":"12345678-9abc-4def-8123-456789abcdef"}}
+{"type":"event_msg","payload":{"type":"user_message","message":"Inspect the logs."}}
+{"type":"event_msg","payload":{"type":"agent_message","message":"I’ll take a look."}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"hidden-context"}]}}
+{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hidden-duplicate"}]}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","content":[{"type":"text","text":"hidden-output"}]}}}
+{"type":"event_msg","payload":{"type":"agent_reasoning","text":"hidden-reasoning"}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","content":[{"type":"image","text":"hidden-image"},{"type":"text","text":"Just the summary.\nNo raw logs."}]}}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","content":[{"type":"Text","text":"All clear."}]}}}
