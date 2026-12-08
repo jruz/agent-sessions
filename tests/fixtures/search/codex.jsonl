@@ -1,0 +1,15 @@
+{"type":"session_meta","timestamp":"2026-03-01T10:00:00Z","payload":{"id":"33333333-3333-4333-8333-333333333333","cwd":"/synthetic/codex"}}
+{"type":"event_msg","timestamp":"2026-03-01T10:00:00Z","payload":{"type":"user_message","message":"Needle Codex request"}}
+{"type":"event_msg","timestamp":"2026-03-01T10:00:01Z","payload":{"type":"agent_message","message":"Codex reply"}}
+{"type":"event_msg","payload":{"type":"agent_reasoning","text":"fixture-hidden-context reasoning"}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"fixture-hidden-context metadata"}]}}
+{"type":"response_item","timestamp":"2026-03-01T10:00:02Z","payload":{"type":"function_call","name":"exec_command","call_id":"browser","arguments":"{\"cmd\":\"chrome-cli pages\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"browser","output":"Process exited with code 0; arbitrary browser output"}}
+{"type":"event_msg","payload":{"type":"exec_command_end","call_id":"browser","exit_code":1}}
+{"type":"response_item","timestamp":"2026-03-01T10:00:03Z","payload":{"type":"function_call","name":"read","call_id":"opaque","arguments":"{\"path\":\"codex.txt\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"opaque","output":"Process exited with code 1; not status evidence"}}
+{"type":"response_item","timestamp":"2026-03-01T10:00:04Z","payload":{"type":"function_call","name":"exec_command","call_id":"completed","arguments":"{\"cmd\":\"printf done\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"completed","output":"done"}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"completed","status":"completed","exit_code":0}}}
+{"type":"response_item","timestamp":"2026-03-01T10:00:05Z","payload":{"type":"function_call","name":"exec_command","call_id":"failed","arguments":"{\"cmd\":\"false\"}"}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"failed","status":"failed","exit_code":1}}}

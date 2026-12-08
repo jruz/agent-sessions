@@ -1,4 +1,4 @@
-mod provider;
+pub(in crate::core) mod provider;
 mod transcript;
 mod view;
 

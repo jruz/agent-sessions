@@ -1,30 +1,64 @@
 # agent-sessions
 
-Read local coding-agent conversations and audit tool use across projects.
+agent-sessions helps you revisit locally saved Pi, Claude Code, and Codex sessions:
 
-## Read a conversation
+- Read past conversations to resume work with context.
+- Search conversations and tool calls across projects.
+- Investigate tool calls and failures to find opportunities for improvement.
+
+## Install
+
+- Download a binary from [GitHub Releases](https://github.com/jruz/agent-sessions/releases) and place it on your `PATH`.
+- Install with Nix:
+
+  ```sh
+  nix profile install github:jruz/agent-sessions
+  ```
+
+- Install with Cargo:
+
+  ```sh
+  cargo install --git https://github.com/jruz/agent-sessions.git
+  ```
+
+## Search
+
+Find text in conversations and tool inputs and outputs:
 
 ```sh
-agent-sessions conversation --agent pi --session "$SESSION_UUID"
+agent-sessions search 'authentication bug'
 ```
 
-Choose `pi`, `claude`, or `codex`. The output contains user and assistant text in recorded order. It omits tool calls, tool results, reasoning, and non-text attachments.
-
-Text is not redacted.
-
-Run `just skill-sync` to copy the [agent-sessions skill](skills/agent-sessions/SKILL.md) into your local `agent-config` checkout.
-
-## Audit tool use
+Find command usage or failed tool calls:
 
 ```sh
-agent-sessions tools --command chrome-cli
-agent-sessions tools --command chrome-cli --project /path/to/project
-agent-sessions show REF
+agent-sessions search --command chrome-cli
+agent-sessions search --status error
+agent-sessions search --command chrome-cli --status error
 ```
 
-Copy `REF` from a `tools` row. `show` marks that request with `>` and shows up to two requests before and after it for the same executable and project in that transcript. A subsequent request is not necessarily a retry.
+## Inspect and read
 
-See the [synthetic trial](tests/fixtures/audit-trial.md) to try the workflow without reading your own sessions.
+Copy references from search results to inspect a match or read its conversation:
+
+```sh
+agent-sessions show 'EVENT_REF'
+agent-sessions read 'SESSION_REF'
+agent-sessions read 'SESSION_REF' --include-tools
+```
+
+Read a known session UUID:
+
+```sh
+agent-sessions conversation --agent pi --session SESSION-UUID
+```
+
+Recorded text may contain sensitive information. Review it before sharing.
+
+## Help
+
+Use `agent-sessions --help` to list commands.
+Use `agent-sessions search --help` for search filters and examples.
 
 ## Licence
 

@@ -190,3 +190,27 @@ fn rejects_old_reference_after_same_line_request_replacement() {
     let rows_after = stdout(&refreshed);
     assert!(!rows_after.contains(reference));
 }
+
+#[test]
+fn rejects_new_only_options_for_legacy_show_references() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    fixture(home, &[ALPHA]);
+    let listing = run(home, &["tools", "--command", "chrome-cli"]);
+    assert!(listing.status.success());
+    let rows = stdout(&listing);
+    let reference = rows
+        .lines()
+        .find(|line| line.contains("\terror\t"))
+        .and_then(|line| line.rsplit('\t').next())
+        .expect("legacy failure reference");
+    for arguments in [
+        vec!["show", reference, "--jsonl"],
+        vec!["show", reference, "--context", "0"],
+    ] {
+        let output = run(home, &arguments);
+        assert!(!output.status.success());
+        assert_eq!(stdout(&output), "");
+        assert_ne!(stderr(&output), "");
+    }
+}

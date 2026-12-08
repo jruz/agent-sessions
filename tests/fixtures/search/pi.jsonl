@@ -1,0 +1,20 @@
+{"type":"session","id":"11111111-1111-4111-8111-111111111111","cwd":"/synthetic/unified","timestamp":"2026-03-01T10:00:00Z","fixture_note":"fixture-hidden-context metadata"}
+{"type":"custom_message","content":"fixture-hidden-context metadata"}
+{"type":"message","timestamp":"2026-03-01T10:00:00Z","message":{"role":"user","content":"Needle user request"}}
+{"type":"message","timestamp":"2026-03-01T10:00:01Z","message":{"role":"assistant","content":[{"type":"thinking","text":"fixture-hidden-context reasoning"},{"type":"text","text":"Needle agent reply"}]}}
+{"type":"message","timestamp":"2026-03-01T10:00:02Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"browser","name":"bash","arguments":{"command":"chrome-cli pages"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"browser","isError":true,"content":[{"type":"text","text":"Needle browser failure"}],"details":{"exitCode":1}}}
+{"type":"message","timestamp":"2026-03-01T10:00:03Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"read","name":"read","arguments":{"path":"Needle.txt","offset":2}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"read","isError":false,"content":[{"type":"text","text":"read result"}]}}
+{"type":"message","timestamp":"2026-03-01T10:00:04Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"mcp","name":"mcp__fixture__lookup","arguments":{"query":"structured input"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"mcp","isError":true,"content":[{"type":"text","text":"lookup failed"}]}}
+{"type":"message","timestamp":"2026-03-01T10:00:05Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"echo","name":"bash","arguments":{"command":"echo chrome-cli"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"echo","isError":false,"content":[{"type":"text","text":"chrome-cli appears only in output"}]}}
+{"type":"message","timestamp":"2026-03-01T10:00:06Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"dynamic","name":"bash","arguments":{"command":"chrome-cli \"$(touch fixture-must-not-exist)\"; chrome-cli pages"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"dynamic","isError":false,"content":[{"type":"text","text":"dynamic result"}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"missing-time","name":"read","arguments":{"path":"untimed.txt"}}]}}
+{"type":"message","timestamp":"2026-03-01T10:00:07Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"conflict","name":"read","arguments":{"path":"conflict.txt"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"conflict","isError":false,"details":{"exitCode":1},"content":[{"type":"text","text":"conflicting evidence"}]}}
+{"type":"message","timestamp":"2026-03-01T10:00:08Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"duplicate","name":"read","arguments":{"path":"duplicate-one.txt"}},{"type":"toolCall","id":"duplicate","name":"read","arguments":{"path":"duplicate-two.txt"}}]}}
+{"type":"message","message":{"role":"toolResult","toolCallId":"duplicate","isError":false,"content":[{"type":"text","text":"ambiguous result"}]}}
+{"type":"message","timestamp":"2026-03-01T10:00:09Z","message":{"role":"assistant","content":[{"type":"text","text":"Finished synthetic inspection."}]}}

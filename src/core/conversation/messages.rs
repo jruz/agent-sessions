@@ -3,7 +3,8 @@ use serde_json::Value;
 use crate::core::jsonl::text;
 use crate::core::sessions::Agent;
 
-enum Role {
+#[derive(Clone, Copy)]
+pub enum Role {
     Assistant,
     User,
 }
@@ -20,6 +21,14 @@ pub fn decode(agent: Agent, record: &Value) -> Option<Message<'_>> {
         Agent::Codex => codex(record),
     }?;
     (!message.parts.is_empty()).then_some(message)
+}
+
+pub fn body(message: &Message<'_>) -> String {
+    message.parts.join("\n")
+}
+
+pub fn role(message: &Message<'_>) -> Role {
+    message.role
 }
 
 pub fn render(message: &Message<'_>, color: bool) -> String {

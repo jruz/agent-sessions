@@ -1,0 +1,280 @@
+use crate::utils::{binary, events, fixtures};
+
+#[test]
+fn lists_all_providers_and_event_kinds_without_a_query() {
+    let directory = events::home();
+    let home = directory.path();
+    let rows = events::search(home, &[]);
+    assert_ne!(rows.len(), 0);
+    assert_eq!(rows, events::search(home, &["--in", "all"]));
+    for agent in ["pi", "claude", "codex"] {
+        let selected = events::search(home, &["--agent", agent]);
+        assert_ne!(selected.len(), 0);
+        assert!(
+            selected
+                .iter()
+                .all(|row| events::text(row, "agent") == agent)
+        );
+        for kind in ["message", "tool"] {
+            assert!(selected.iter().any(|row| events::text(row, "kind") == kind));
+        }
+    }
+}
+
+#[test]
+fn searches_literal_case_sensitive_text_in_each_scope() {
+    let directory = events::home();
+    let home = directory.path();
+    for (scope, query, kind, expected) in [
+        ("conversations", "Needle user", "message", 1),
+        ("tools", "Needle.txt", "tool", 1),
+        ("inputs", "Needle.txt", "tool", 1),
+        ("outputs", "Needle browser", "tool", 1),
+        ("all", "Needle", "", 6),
+        ("all", "needle", "", 0),
+        ("all", "Needle.*", "", 0),
+        ("all", "fixture-hidden-context", "", 0),
+        ("inputs", "Needle browser", "", 0),
+        ("outputs", "Needle.txt", "", 0),
+    ] {
+        let rows = events::search(home, &[query, "--in", scope]);
+        assert_eq!(rows.len(), expected, "{scope}: {query}");
+        if !kind.is_empty() {
+            assert!(rows.iter().all(|row| events::text(row, "kind") == kind));
+        }
+    }
+    let conversations = events::search(home, &["--in", "conversations"]);
+    assert!(
+        conversations
+            .iter()
+            .all(|row| events::text(row, "kind") == "message")
+    );
+    let tools = events::search(home, &["--in", "tools"]);
+    assert!(tools.iter().all(|row| events::text(row, "kind") == "tool"));
+}
+
+#[test]
+fn matches_recorded_tools_and_parsed_commands_not_mentions() {
+    let directory = events::home();
+    let home = directory.path();
+    let rows = events::search(home, &["--command", "chrome-cli"]);
+    assert_eq!(rows.len(), 4);
+    for row in &rows {
+        assert!(!events::text(row, "input").contains("echo chrome-cli"));
+    }
+    for (tool, count) in [
+        ("bash", 3),
+        ("Bash", 1),
+        ("exec_command", 3),
+        ("read", 6),
+        ("mcp__fixture__lookup", 1),
+    ] {
+        let selected = events::search(home, &["--tool", tool]);
+        assert_eq!(selected.len(), count, "recorded tool {tool}");
+        assert!(selected.iter().all(|row| events::text(row, "tool") == tool));
+    }
+    assert_eq!(events::search(home, &["--tool", "READ"]).len(), 0);
+    assert_eq!(events::search(home, &["--command", "chrome"]).len(), 0);
+    assert!(!home.join("fixture-must-not-exist").exists());
+}
+
+#[test]
+fn filters_status_for_shell_and_non_shell_tools_using_recorded_evidence() {
+    let directory = events::home();
+    let home = directory.path();
+    for status in ["success", "error", "unknown"] {
+        let rows = events::search(home, &["--status", status]);
+        assert_ne!(rows.len(), 0);
+        assert!(rows.iter().all(
+            |row| events::text(row, "kind") == "tool" && events::text(row, "status") == status
+        ));
+    }
+    let failed = events::search(home, &["--command", "chrome-cli", "--status", "error"]);
+    assert_eq!(failed.len(), 3);
+    let lookup = events::search(
+        home,
+        &["--tool", "mcp__fixture__lookup", "--status", "error"],
+    );
+    assert_eq!(lookup.len(), 1);
+    let successful = events::search(home, &["--tool", "read", "--status", "success"]);
+    assert_eq!(successful.len(), 1);
+    let unknown = events::search(home, &["--tool", "read", "--status", "unknown"]);
+    assert_eq!(unknown.len(), 5);
+    for query in [
+        "untimed.txt",
+        "conflict.txt",
+        "duplicate-one.txt",
+        "duplicate-two.txt",
+        "codex.txt",
+    ] {
+        let selected = events::search(home, &[query, "--status", "unknown"]);
+        assert_eq!(selected.len(), 1, "unknown evidence for {query}");
+    }
+    let completed = events::search(
+        home,
+        &[
+            "--agent",
+            "codex",
+            "--command",
+            "printf",
+            "--status",
+            "success",
+        ],
+    );
+    assert_eq!(completed.len(), 1);
+    let failed_item = events::search(
+        home,
+        &[
+            "--agent",
+            "codex",
+            "--command",
+            "false",
+            "--status",
+            "error",
+        ],
+    );
+    assert_eq!(failed_item.len(), 1);
+}
+
+#[test]
+fn combines_filters_with_exact_normalized_projects_and_session_hashes() {
+    let directory = events::home();
+    let home = directory.path();
+    let rows = events::search(home, &["--project", "/synthetic/./unified/"]);
+    assert_ne!(rows.len(), 0);
+    assert!(
+        rows.iter()
+            .all(|row| events::text(row, "project") == "/synthetic/unified")
+    );
+    assert_eq!(
+        events::search(home, &["--project", "/synthetic/uni"]).len(),
+        0
+    );
+    let first = rows.first().expect("Pi event");
+    let session = events::text(first, "session");
+    assert!(!session.contains("11111111-1111-4111-8111-111111111111"));
+    assert_eq!(rows, events::search(home, &["--session", session]));
+    let selected = events::search(
+        home,
+        &[
+            "chrome-cli",
+            "--in",
+            "inputs",
+            "--tool",
+            "bash",
+            "--command",
+            "chrome-cli",
+            "--status",
+            "error",
+            "--agent",
+            "pi",
+            "--project",
+            "/synthetic/unified",
+            "--session",
+            session,
+            "--since",
+            "2026-03-01T10:00:02Z",
+            "--until",
+            "2026-03-01T10:00:02Z",
+        ],
+    );
+    assert_eq!(selected.len(), 1);
+    assert_eq!(events::text(events::one(&selected), "status"), "error");
+    assert_eq!(
+        events::search(home, &["--session", session, "--agent", "claude"]).len(),
+        0
+    );
+}
+
+#[test]
+fn compares_inclusive_time_instants_with_offsets_and_excludes_missing_time() {
+    let directory = events::home();
+    let home = directory.path();
+    let rows = events::search(
+        home,
+        &[
+            "--since",
+            "2026-03-01T11:00:02+01:00",
+            "--until",
+            "2026-03-01T05:00:02-05:00",
+        ],
+    );
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|row| events::text(row, "kind") == "tool"));
+    let untimed = events::search(home, &["untimed.txt"]);
+    assert!(
+        events::one(&untimed)
+            .get("time")
+            .expect("nullable time")
+            .is_null()
+    );
+    assert_eq!(
+        events::search(home, &["untimed.txt", "--since", "2020-01-01T00:00:00Z"]).len(),
+        0
+    );
+    assert_eq!(
+        events::search(home, &["untimed.txt", "--until", "2030-01-01T00:00:00Z"]).len(),
+        0
+    );
+}
+
+#[test]
+fn rejects_invalid_filters_and_reversed_time_ranges() {
+    let directory = events::home();
+    let home = directory.path();
+    for arguments in [
+        vec!["search", "--since", "yesterday"],
+        vec!["search", "--until", "2026-03-01"],
+        vec![
+            "search",
+            "--since",
+            "2026-03-02T00:00:00Z",
+            "--until",
+            "2026-03-01T00:00:00Z",
+        ],
+        vec!["search", "--in", "everything"],
+        vec!["search", "--status", "failed"],
+        vec!["search", "--agent", "other"],
+        vec!["search", "--command", "/usr/bin/chrome-cli"],
+        vec!["search", "--session", "../private"],
+        vec![
+            "search",
+            "--session",
+            "11111111-1111-4111-8111-111111111111",
+        ],
+    ] {
+        let output = fixtures::run(home, &arguments);
+        assert!(!output.status.success(), "{arguments:?}");
+        assert_eq!(binary::stdout(&output), "");
+        assert_ne!(binary::stderr(&output), "");
+    }
+}
+
+#[test]
+fn emits_diagnostics_separately_and_keeps_valid_events() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    fixtures::fixture(
+        home,
+        &[
+            events::PI,
+            (".claude/projects", "not a directory"),
+            (
+                ".pi/agent/sessions/invalid.jsonl",
+                "not JSON fixture-private-diagnostic\n",
+            ),
+        ],
+    );
+    let output = fixtures::run(home, &["search", "--jsonl"]);
+    let rows = events::jsonl(&output);
+    assert_ne!(rows.len(), 0);
+    let warnings = binary::stderr(&output);
+    assert!(warnings.contains(".claude/projects"));
+    assert!(warnings.contains("invalid JSON record"));
+    assert!(!warnings.contains("fixture-private-diagnostic"));
+    let evidence_diagnostics = warnings.to_lowercase();
+    assert!(evidence_diagnostics.contains("ambig"));
+    assert!(
+        evidence_diagnostics.contains("conflict") || evidence_diagnostics.contains("contradict")
+    );
+}

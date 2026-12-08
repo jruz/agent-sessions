@@ -6,11 +6,11 @@ mod utils;
 use std::process::ExitCode;
 
 use clap::Parser as _;
-use commands::{conversation, show, tools, version};
+use commands::{conversation, read, search, show, tools, version};
 use utils::output::Output;
 
 #[derive(Debug, clap::Parser)]
-#[command(version = version::text(), about = "Read local coding-agent conversations and audit tool use")]
+#[command(version = version::text(), about = "Search saved coding-agent conversations and tool calls")]
 struct Arguments {
     #[command(subcommand)]
     command: Option<Command>,
@@ -18,11 +18,18 @@ struct Arguments {
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
-    #[command(about = "Read user and assistant messages from a local session")]
+    #[command(about = "Read a conversation by agent and session UUID")]
     Conversation(conversation::Arguments),
-    #[command(about = "Show recorded shell source for nearby requests")]
+    #[command(about = "Read a conversation using a session reference from search")]
+    Read(read::Arguments),
+    #[command(
+        about = "Find conversations and tool calls",
+        after_help = "Examples:\n  agent-sessions search 'authentication bug'\n  agent-sessions search --command chrome-cli\n  agent-sessions search --status error\n  agent-sessions search --command chrome-cli --status error\n\nCopy an event reference into show, or a session reference into read."
+    )]
+    Search(search::Arguments),
+    #[command(about = "Inspect a message or tool call with nearby context")]
     Show(show::Arguments),
-    #[command(about = "Find recorded executable requests")]
+    #[command(about = "Find command usage (prefer search --command)")]
     Tools(tools::Arguments),
     #[command(about = "Show version and build metadata")]
     Version,
@@ -31,6 +38,8 @@ enum Command {
 async fn run(command: Command) -> Output {
     match command {
         Command::Conversation(arguments) => conversation::run(arguments).await,
+        Command::Search(arguments) => search::run(arguments).await,
+        Command::Read(arguments) => read::run(arguments).await,
         Command::Tools(arguments) => tools::run(arguments).await,
         Command::Show(arguments) => show::run(arguments).await,
         Command::Version => version::run(),

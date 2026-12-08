@@ -167,7 +167,7 @@ pub fn require_match(query: &Query, report: &Report) -> Result<(), Error> {
     Ok(())
 }
 
-fn session_id(source: &sessions::Source) -> String {
+pub(in crate::core) fn session_id(source: &sessions::Source) -> String {
     let mut hash = sha2::Sha256::new();
     let agent = sessions::label(source.agent);
     let relative = source.relative.as_os_str().as_encoded_bytes();

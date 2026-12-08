@@ -1,0 +1,7 @@
+{"type":"user","sessionId":"22222222-2222-4222-8222-222222222222","cwd":"/synthetic/claude","timestamp":"2026-03-01T11:00:00+01:00","message":{"role":"user","content":"Needle Claude request"}}
+{"type":"user","sessionId":"22222222-2222-4222-8222-222222222222","isMeta":true,"message":{"role":"user","content":"fixture-hidden-context metadata"}}
+{"type":"assistant","sessionId":"22222222-2222-4222-8222-222222222222","timestamp":"2026-03-01T11:00:01+01:00","message":{"role":"assistant","content":[{"type":"thinking","text":"fixture-hidden-context reasoning"},{"type":"text","text":"Claude reply"}]}}
+{"type":"assistant","sessionId":"22222222-2222-4222-8222-222222222222","timestamp":"2026-03-01T11:00:02+01:00","message":{"role":"assistant","content":[{"type":"tool_use","id":"browser","name":"Bash","input":{"command":"chrome-cli pages"}}]}}
+{"type":"user","sessionId":"22222222-2222-4222-8222-222222222222","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"browser","is_error":true,"content":"Claude browser failure"}]}}
+{"type":"assistant","sessionId":"22222222-2222-4222-8222-222222222222","timestamp":"2026-03-01T11:00:03+01:00","message":{"role":"assistant","content":[{"type":"tool_use","id":"read","name":"Read","input":{"file_path":"claude.txt"}}]}}
+{"type":"user","sessionId":"22222222-2222-4222-8222-222222222222","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"read","is_error":false,"content":[{"type":"text","text":"Claude read result"}]}]}}
