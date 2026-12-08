@@ -9,7 +9,7 @@ fn describes_audit_commands() {
     assert!(help.contains("--help"));
     assert!(help.contains("--version"));
     assert!(help.contains("Find recorded executable requests"));
-    assert!(help.contains("Show redacted arguments for nearby requests"));
+    assert!(help.contains("Show recorded shell source for nearby requests"));
     assert!(help.contains("Show version and build metadata"));
 }
 

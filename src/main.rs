@@ -20,7 +20,7 @@ struct Arguments {
 enum Command {
     #[command(about = "Read user and assistant messages from a local session")]
     Conversation(conversation::Arguments),
-    #[command(about = "Show redacted arguments for nearby requests")]
+    #[command(about = "Show recorded shell source for nearby requests")]
     Show(show::Arguments),
     #[command(about = "Find recorded executable requests")]
     Tools(tools::Arguments),

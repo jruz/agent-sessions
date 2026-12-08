@@ -8,7 +8,6 @@ use crate::core::{jsonl, sessions};
 use crate::libs::shell;
 
 pub struct Attempt {
-    pub arguments: Vec<&'static str>,
     pub event: usize,
     pub executable: String,
     pub index: usize,
@@ -16,6 +15,7 @@ pub struct Attempt {
     pub outcome: Outcome,
     pub project: Option<path::PathBuf>,
     pub request: [u8; 32],
+    pub source: String,
     pub time: Option<String>,
 }
 
@@ -108,7 +108,7 @@ fn record(
                                         request: *fingerprint,
                                         time: time.map(str::to_string),
                                         outcome: Outcome::Unknown,
-                                        arguments: redact(&invocation),
+                                        source: source.clone(),
                                         executable: invocation.name,
                                     },
                                 ));
@@ -151,105 +151,4 @@ fn timestamp(value: &str) -> bool {
         && time
             .bytes()
             .all(|byte| byte.is_ascii_digit() || matches!(byte, b':' | b'.' | b'+' | b'-' | b'Z'))
-}
-
-fn redact(invocation: &shell::Invocation) -> Vec<&'static str> {
-    if invocation.name != "chrome-cli" {
-        return vec!["[redacted]"; invocation.arguments.len()];
-    }
-    let mut rendered = Vec::new();
-    let mut verb = None;
-    let mut value_pending = false;
-    let mut opaque = false;
-    for value in &invocation.arguments {
-        let value = value.as_deref();
-        if opaque || value_pending {
-            rendered.push("[redacted]");
-            value_pending = false;
-        } else if value == Some("--") {
-            rendered.push("--");
-            opaque = true;
-        } else if let Some(flag) = known(value, &["--json", "--help", "-h", "--version"]) {
-            rendered.push(flag);
-        } else if verb.is_none() {
-            verb = chrome_verb(value);
-            if let Some(verb) = verb {
-                rendered.push(verb);
-            } else {
-                rendered.push("[redacted]");
-                opaque = true;
-            }
-        } else if let Some((flag, inline)) = chrome_option(verb, value) {
-            rendered.push(flag);
-            if inline {
-                rendered.push("[redacted]");
-            }
-            value_pending = !inline;
-        } else {
-            rendered.push("[redacted]");
-            opaque =
-                verb != Some("navigate") || !matches!(value, Some(text) if !text.starts_with('-'));
-        }
-    }
-    rendered
-}
-
-fn known(value: Option<&str>, words: &[&'static str]) -> Option<&'static str> {
-    let value = value?;
-    words.iter().copied().find(|word| *word == value)
-}
-
-fn chrome_verb(value: Option<&str>) -> Option<&'static str> {
-    known(
-        value,
-        &[
-            "back",
-            "click",
-            "console",
-            "daemon-start",
-            "daemon-status",
-            "daemon-stop",
-            "drag",
-            "emulate",
-            "eval",
-            "fill",
-            "fill-form",
-            "hover",
-            "kill",
-            "kill-all",
-            "launch",
-            "navigate",
-            "network",
-            "new-page",
-            "oneshot",
-            "pages",
-            "press",
-            "reload",
-            "screenshot",
-            "scroll",
-            "snapshot",
-            "text",
-            "wait",
-        ],
-    )
-}
-
-fn chrome_option(verb: Option<&str>, value: Option<&str>) -> Option<(&'static str, bool)> {
-    let value = value?;
-    let (flag, inline) = match value.split_once('=') {
-        Some((flag, _)) => (flag, true),
-        None => (value, false),
-    };
-    let options: &[&str] = match verb {
-        Some("navigate") => &["--session", "-s", "--port", "--timeout", "--init-script"],
-        Some(
-            "back" | "click" | "console" | "drag" | "emulate" | "eval" | "fill" | "fill-form"
-            | "hover" | "kill" | "network" | "new-page" | "pages" | "press" | "reload"
-            | "screenshot" | "scroll" | "snapshot" | "text" | "wait",
-        ) => &["--session", "-s", "--port"],
-        _ => &[],
-    };
-    let candidate = Some(flag);
-    let recognized = known(candidate, options)?;
-    Some((recognized, inline))
 }

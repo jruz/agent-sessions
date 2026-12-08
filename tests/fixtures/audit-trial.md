@@ -15,10 +15,10 @@ The first command lists requests across Pi, Claude and Codex. The project filter
 (cd "$fixture_home" && HOME="$fixture_home" agent-sessions show REF)
 ```
 
-The focused row shows `chrome-cli navigate [redacted] --session [redacted]`.
-The next row shows `chrome-cli navigate [redacted] --port [redacted]`.
+The focused row shows `FLAG=fixture-secret sandbox /usr/bin/chrome-cli navigate 'https://example.invalid/?token=fixture-secret' --session fixture-session-secret`.
+The next row shows `chrome-cli navigate 'https://example.invalid/?token=fixture-secret' --port 19222`.
 
-Both rows redact the target value and URL.
+Both rows retain the recorded shell source.
 
 ## How to interpret the audit
 
@@ -32,7 +32,7 @@ The audit does not resolve variables, aliases, shell functions or commands const
 
 An outcome applies to the provider tool call rather than an individual pipeline stage. Codex tool output is never outcome evidence. Missing or contradictory evidence stays `unknown`.
 
-`show` keeps allowlisted `chrome-cli` verbs and flags and redacts their values. Reports expose recorded project paths. Filesystem diagnostics can expose full provider directory and transcript paths.
+`show` displays the original recorded shell source without redaction or execution. Reports expose recorded project paths. Filesystem diagnostics can expose full provider directory and transcript paths.
 
 References include a fingerprint of the request record and its transcript coordinates. Replacing the record or moving the transcript invalidates its reference.
 

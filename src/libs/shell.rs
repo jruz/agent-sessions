@@ -11,7 +11,6 @@ pub enum Error {
 }
 
 pub struct Invocation {
-    pub arguments: Vec<Option<String>>,
     pub name: String,
 }
 
@@ -226,7 +225,6 @@ fn inspect_words(
     {
         found.push(Invocation {
             name: name.to_string(),
-            arguments: arguments.to_vec(),
         });
         if depth < 8 {
             inspect_launcher(name, arguments, depth + 1, found)?;

@@ -1,0 +1,2 @@
+{"type":"session","cwd":"/synthetic/multiline"}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"multiline","name":"bash","arguments":{"command":"curl \\\n\t'https://example.invalid/?value=fixture-value' \\\n\t--header \"X-Fixture: $FIXTURE\""}}]}}

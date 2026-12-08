@@ -1,0 +1,11 @@
+{"type":"session","cwd":"/synthetic/inspection"}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"before-window","name":"bash","arguments":{"command":"curl https://example.invalid/before-window"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"first-neighbor","name":"bash","arguments":{"command":"curl 'https://example.invalid/?value=fixture-value'"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"second-neighbor","name":"bash","arguments":{"command":"/usr/bin/curl --header 'X-Fixture: visible value' https://example.invalid"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"unrelated-command","name":"bash","arguments":{"command":"echo fixture-unrelated-command"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"dynamic","name":"bash","arguments":{"command":"FIXTURE=literal sandbox /usr/bin/curl \"$FIXTURE\" \"$(touch fixture-must-not-exist)\" `printf fixture-backticks` $((1 + 2)) ~/fixture *.fixture {one,two} <(printf fixture-input) > fixture-output"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"third-neighbor","name":"bash","arguments":{"command":"bash -lc 'curl \"$FIXTURE_URL\" --data=fixture-data'"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"fourth-neighbor","name":"bash","arguments":{"command":"curl -- fixture-terminator"}}]}}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"after-window","name":"bash","arguments":{"command":"curl https://example.invalid/after-window"}}]}}
+{"type":"session","cwd":"/synthetic/other"}
+{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","id":"other-project","name":"bash","arguments":{"command":"curl https://example.invalid/other-project"}}]}}

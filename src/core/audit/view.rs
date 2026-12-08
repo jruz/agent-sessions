@@ -70,11 +70,6 @@ pub fn show(
     else {
         return Vec::new();
     };
-    let name = if focus.executable == "chrome-cli" {
-        "chrome-cli"
-    } else {
-        "[executable]"
-    };
     same_command
         .iter()
         .enumerate()
@@ -82,8 +77,8 @@ pub fn show(
         .map(|(other, attempt)| {
             let marker = if other == index { ">" } else { " " };
             let summary = row(agent, session, attempt);
-            let arguments = attempt.arguments.join(" ");
-            format!("{marker}\t{summary}\t{name} {arguments}")
+            let source = &attempt.source;
+            format!("{marker}\t{summary}\t{source}")
         })
         .collect()
 }
