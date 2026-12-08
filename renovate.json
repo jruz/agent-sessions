@@ -46,6 +46,7 @@
       "managerFilePatterns": ["/^Dockerfile\\.rust$/", "/^renovate\\.json$/"],
       "matchStrings": [
         "FROM rust:\\$\\{RUST_VERSION\\}-slim-(?<currentValue>[a-z]+)",
+        "FROM debian:(?<currentValue>[a-z]+)-slim",
         "suite=(?<currentValue>[a-z]+)(?:-updates|-security)?&"
       ],
       "depNameTemplate": "debian",
