@@ -11,13 +11,15 @@ const ENTRYPOINT_CALLS = [commands utils]
 
 def file-calls [pattern: string]: path -> table {
     let file = ($in | path expand)
+    let relative = ($file | path relative-to $env.PWD)
     (open $file
         | lines
         | enumerate
+        | find --regex $pattern --columns [item] --no-highlight
         | each {|row|
             $row.item
                 | parse --regex $pattern
-                | insert file ($file | path relative-to $env.PWD)
+                | insert file $relative
                 | insert line ($row.index + 1)
         }
         | flatten)

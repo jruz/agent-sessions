@@ -1,5 +1,9 @@
 {
-  "review": ["woodpecker-settings.yaml"],
-  "revision": "026760612d6dcfbdb6473b08764b26d9f11ea81b",
+  "review": [
+    "woodpecker-settings.yaml",
+    "src/commands/version.rs",
+    "src/utils/output.rs"
+  ],
+  "revision": "7d2e1c722fc7553892b7b79c7667327e988a860e",
   "template": "jruz/template-rs"
 }
