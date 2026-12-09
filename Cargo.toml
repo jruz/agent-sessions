@@ -72,6 +72,7 @@ print_stderr = "allow"
 print_stdout = "allow"
 struct_excessive_bools = "allow"
 tests_outside_test_module = "allow"
+missing_trait_methods = "allow"
 
 # project entries below, everything above is managed by template-sync
 
