@@ -1,7 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "enabledManagers": ["cargo", "rust-toolchain", "custom.regex"],
+  "enabledManagers": ["cargo", "rust-toolchain", "custom.regex", "nix"],
+  "nix": {
+    "enabled": true
+  },
   "customManagers": [
     {
       "customType": "regex",
