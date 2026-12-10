@@ -4,7 +4,7 @@ use serde_json::Value;
 use sha2::Digest as _;
 
 use crate::core::audit::provider;
-use crate::core::conversation::messages;
+use crate::core::conversation::{messages, session};
 use crate::core::events::model::{Content, Event, Status};
 use crate::core::{jsonl, sessions};
 
@@ -32,7 +32,7 @@ struct Records {
 #[tracing::instrument(skip_all)]
 pub async fn read(source: &sessions::Source, session: &str) -> (Vec<Event>, Vec<String>) {
     let mut records = Records::default();
-    let mut issues = jsonl::read_with_bytes(&source.path, |value, line, bytes, issues| {
+    let issues = jsonl::read_with_bytes(&source.path, |value, line, bytes, issues| {
         record(
             source.agent,
             session,
@@ -44,6 +44,40 @@ pub async fn read(source: &sessions::Source, session: &str) -> (Vec<Event>, Vec<
         );
     })
     .await;
+    finish(records, issues)
+}
+
+#[tracing::instrument(skip_all)]
+pub async fn read_verified(
+    source: &sessions::Source,
+    reference: &str,
+    id: &session::Id,
+) -> Result<(Vec<Event>, Vec<String>), session::Error> {
+    let mut records = Records::default();
+    let mut issues = Vec::new();
+    session::read_records(
+        source.agent,
+        id,
+        &source.path,
+        &mut issues,
+        |value, line, bytes, diagnostics| {
+            record(
+                source.agent,
+                reference,
+                value,
+                line,
+                bytes,
+                &mut records,
+                diagnostics,
+            );
+        },
+    )
+    .await?;
+    let decoded = finish(records, issues);
+    Ok(decoded)
+}
+
+fn finish(records: Records, mut issues: Vec<String>) -> (Vec<Event>, Vec<String>) {
     for id in &records.ambiguous {
         let id = id.escape_debug();
         let diagnostic = format!("ambiguous tool call or contradictory status: {id}");

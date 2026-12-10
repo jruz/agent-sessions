@@ -10,10 +10,12 @@ pub struct Id(String);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("session ID matches multiple agents; specify --agent")]
+    Agents,
     #[error("session ID matches more than one file")]
     Ambiguous,
-    #[error("could not search all session directories")]
-    Discovery,
+    #[error("could not search all session directories: {0}")]
+    Discovery(String),
     #[error(transparent)]
     Home(#[from] sessions::Error),
     #[error("the selected transcript does not confirm the requested session ID")]
@@ -22,8 +24,8 @@ pub enum Error {
     InvalidId,
     #[error("session not found")]
     NotFound,
-    #[error("could not read a conversation from the selected session")]
-    Unreadable,
+    #[error("could not read a conversation from the selected session: {0}")]
+    Unreadable(String),
 }
 
 pub fn parse_id(raw: &str) -> Result<Id, Error> {
@@ -43,19 +45,48 @@ pub fn parse_id(raw: &str) -> Result<Id, Error> {
 
 #[tracing::instrument(skip_all)]
 pub async fn read(
-    agent: Agent,
+    agent: Option<Agent>,
     id: &Id,
     issues: &mut Vec<String>,
     color: bool,
 ) -> Result<String, Error> {
+    let source = resolve(agent, id, issues).await?;
+    read_selected(source.agent, id, &source.path, issues, color).await
+}
+
+#[tracing::instrument(skip_all)]
+pub async fn resolve(
+    agent: Option<Agent>,
+    id: &Id,
+    issues: &mut Vec<String>,
+) -> Result<sessions::Source, Error> {
     let home = sessions::home()?;
-    let sources = sessions::discover(&home, agent, issues).await;
-    if !issues.is_empty() {
-        return Err(Error::Discovery);
+    let mut matched = Vec::new();
+    for provider in [Agent::Pi, Agent::Claude, Agent::Codex] {
+        if agent.is_some_and(|agent| agent != provider) {
+            continue;
+        }
+        let sources = sessions::discover(&home, provider, issues).await;
+        let matching = sources
+            .into_iter()
+            .filter(|source| matches_id(provider, id, &source.path));
+        matched.extend(matching);
     }
-    let paths = sources.into_iter().map(|source| source.path);
-    let path = select(agent, id, paths)?;
-    read_selected(agent, id, &path, issues, color).await
+    if !issues.is_empty() {
+        let diagnostics = issues.join("; ");
+        let error = Error::Discovery(diagnostics);
+        return Err(error);
+    }
+    let mut matched = matched.into_iter();
+    let source = matched.next().ok_or(Error::NotFound)?;
+    let duplicates: Vec<_> = matched.collect();
+    if duplicates.iter().any(|other| other.agent != source.agent) {
+        return Err(Error::Agents);
+    }
+    if !duplicates.is_empty() {
+        return Err(Error::Ambiguous);
+    }
+    Ok(source)
 }
 
 async fn read_selected(
@@ -66,30 +97,52 @@ async fn read_selected(
     color: bool,
 ) -> Result<String, Error> {
     let mut entries = Vec::new();
+    read_records(agent, id, path, issues, |value, _, _, _| {
+        if let Some(message) = messages::decode(agent, value) {
+            let entry = messages::render(&message, color);
+            entries.push(entry);
+        }
+    })
+    .await?;
+    let text = entries.join("\n");
+    Ok(text)
+}
+
+#[tracing::instrument(skip_all)]
+pub async fn read_records<F>(
+    agent: Agent,
+    id: &Id,
+    path: &path::Path,
+    issues: &mut Vec<String>,
+    mut record: F,
+) -> Result<(), Error>
+where
+    F: FnMut(&serde_json::Value, usize, &[u8], &mut Vec<String>),
+{
     let mut confirmed = false;
     let mut mismatch = false;
-    let read_issues = jsonl::read(path, |value, _line| {
+    let read_issues = jsonl::read_with_bytes(path, |value, line, bytes, diagnostics| {
         match recorded_id(agent, value) {
             Ok(Some(recorded)) if recorded.eq_ignore_ascii_case(&id.0) => confirmed = true,
             Ok(None) => (),
             Ok(Some(_)) | Err(_) => mismatch = true,
         }
-        if let Some(message) = messages::decode(agent, value) {
+        if messages::decode(agent, value).is_some() {
             mismatch |= !confirmed;
-            let entry = messages::render(&message, color);
-            entries.push(entry);
         }
+        record(value, line, bytes, diagnostics);
     })
     .await;
     if !read_issues.is_empty() {
         issues.extend(read_issues);
-        return Err(Error::Unreadable);
+        let diagnostics = issues.join("; ");
+        let error = Error::Unreadable(diagnostics);
+        return Err(error);
     }
     if mismatch || !confirmed {
         return Err(Error::Identity);
     }
-    let text = entries.join("\n");
-    Ok(text)
+    Ok(())
 }
 
 fn recorded_id(agent: Agent, record: &serde_json::Value) -> Result<Option<&str>, Error> {
@@ -104,19 +157,6 @@ fn recorded_id(agent: Agent, record: &serde_json::Value) -> Result<Option<&str>,
         _ => return Ok(None),
     };
     id.map(Some).ok_or(Error::Identity)
-}
-
-fn select(
-    agent: Agent,
-    id: &Id,
-    paths: impl Iterator<Item = path::PathBuf>,
-) -> Result<path::PathBuf, Error> {
-    let mut matched = paths.filter(|path| matches_id(agent, id, path));
-    let path = matched.next().ok_or(Error::NotFound)?;
-    if matched.next().is_some() {
-        return Err(Error::Ambiguous);
-    }
-    Ok(path)
 }
 
 fn matches_id(agent: Agent, id: &Id, path: &path::Path) -> bool {

@@ -18,9 +18,9 @@ struct Arguments {
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
-    #[command(about = "Read a conversation by agent and session UUID")]
+    #[command(about = "Read a conversation by session UUID, optionally filtered by agent")]
     Conversation(conversation::Arguments),
-    #[command(about = "Read a conversation using a session reference from search")]
+    #[command(about = "Read a conversation by session UUID or reference")]
     Read(read::Arguments),
     #[command(
         about = "Find conversations and tool calls",

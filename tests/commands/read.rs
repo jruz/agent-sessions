@@ -221,7 +221,6 @@ fn rejects_invalid_or_missing_opaque_references_without_partial_output() {
             "0000000000000000000000000000000000000000000000000000000000000000",
             "--jsonl",
         ],
-        vec!["read", "11111111-1111-4111-8111-111111111111", "--jsonl"],
         vec!["show", "invalid-reference", "--jsonl"],
         vec!["show", "invalid-reference", "--context", "-1", "--jsonl"],
     ] {

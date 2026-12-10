@@ -17,14 +17,6 @@ pub fn text<'value>(value: &'value serde_json::Value, key: &str) -> Option<&'val
 }
 
 #[tracing::instrument(skip_all)]
-pub async fn read<F>(path: &path::Path, mut callback: F) -> Vec<String>
-where
-    F: FnMut(&serde_json::Value, usize),
-{
-    read_with_bytes(path, |value, line, _, _| callback(value, line)).await
-}
-
-#[tracing::instrument(skip_all)]
 pub(in crate::core) async fn read_with_bytes<F>(path: &path::Path, mut callback: F) -> Vec<String>
 where
     F: FnMut(&serde_json::Value, usize, &[u8], &mut Vec<String>),

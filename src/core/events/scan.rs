@@ -1,4 +1,5 @@
 use crate::core::audit::scan;
+use crate::core::conversation::session;
 use crate::core::events::{decode, model};
 use crate::core::sessions;
 
@@ -10,6 +11,8 @@ pub enum Error {
     NotFound,
     #[error("invalid event reference")]
     Reference,
+    #[error(transparent)]
+    Resolution(#[from] session::Error),
     #[error("invalid session reference")]
     Session,
     #[error("event reference not found or stale")]
@@ -51,6 +54,14 @@ pub async fn read(
     agent: Option<sessions::Agent>,
     selected: Option<&str>,
 ) -> Result<(Vec<model::Event>, Vec<String>), Error> {
+    read_events(agent, selected, false).await
+}
+
+async fn read_events(
+    agent: Option<sessions::Agent>,
+    selected: Option<&str>,
+    required: bool,
+) -> Result<(Vec<model::Event>, Vec<String>), Error> {
     if selected.is_some_and(|session| !digest(session)) {
         return Err(Error::Session);
     }
@@ -75,7 +86,7 @@ pub async fn read(
     if selected.is_some() && sources.len() > 1 {
         return Err(Error::NotFound);
     }
-    if selected.is_some() && sources.is_empty() && agent.is_none() {
+    if selected.is_some() && sources.is_empty() && (required || agent.is_none()) {
         return Err(Error::NotFound);
     }
     let mut pending = sources.into_iter();
@@ -116,6 +127,26 @@ pub async fn read(
         issues.extend(diagnostics);
     }
     Ok((events, issues))
+}
+
+#[tracing::instrument(skip_all)]
+pub async fn read_session(
+    agent: Option<sessions::Agent>,
+    selected: &str,
+) -> Result<(Vec<model::Event>, Vec<String>), Error> {
+    if digest(selected) {
+        let reference = Some(selected);
+        return read_events(agent, reference, true).await;
+    }
+    if selected.len() != 36 {
+        return Err(Error::Session);
+    }
+    let id = session::parse_id(selected)?;
+    let mut issues = Vec::new();
+    let source = session::resolve(agent, &id, &mut issues).await?;
+    let reference = scan::session_id(&source);
+    let (events, diagnostics) = decode::read_verified(&source, &reference, &id).await?;
+    Ok((events, diagnostics))
 }
 
 pub fn context(

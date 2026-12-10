@@ -12,7 +12,8 @@ fn describes_audit_commands() {
     assert!(help.contains("search"));
     assert!(help.contains("read"));
     assert!(help.contains("show"));
-    assert!(help.contains("conversation"));
+    assert!(help.contains("Read a conversation by session UUID, optionally filtered by agent"));
+    assert!(help.contains("Read a conversation by session UUID or reference"));
     assert!(help.contains("Show version and build metadata"));
 }
 
@@ -48,7 +49,7 @@ fn inspection_help_explains_references_and_output() {
         (
             "read",
             [
-                "Session reference copied from search",
+                "Session UUID or reference copied from search",
                 "Include tool inputs, outputs, and outcomes",
             ],
         ),

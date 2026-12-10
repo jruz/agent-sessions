@@ -7,7 +7,7 @@ use crate::utils::output::Output;
 #[derive(Debug, clap::Args)]
 pub struct Arguments {
     #[arg(long, value_enum)]
-    agent: Agent,
+    agent: Option<Agent>,
     #[arg(long, value_name = "UUID", value_parser = session::parse_id)]
     session: session::Id,
 }

@@ -1,15 +1,18 @@
 use crate::core::events::{model, scan, view};
+use crate::core::sessions::Agent;
 use crate::utils::output::Output;
 
 #[derive(Debug, clap::Args)]
 pub struct Arguments {
+    #[arg(long, value_enum, help = "Read only this agent")]
+    agent: Option<Agent>,
     #[arg(long, help = "Include tool inputs, outputs, and outcomes")]
     include_tools: bool,
     #[arg(long, help = "Output JSON Lines for scripts and agents")]
     jsonl: bool,
     #[arg(
         value_name = "SESSION_REF",
-        help = "Session reference copied from search"
+        help = "Session UUID or reference copied from search"
     )]
     session: String,
 }
@@ -17,8 +20,7 @@ pub struct Arguments {
 #[tracing::instrument(skip_all)]
 pub async fn run(arguments: Arguments) -> Output {
     let session = arguments.session.as_str();
-    let selected = Some(session);
-    match scan::read(None, selected).await {
+    match scan::read_session(arguments.agent, session).await {
         Ok((events, diagnostics)) => {
             let events: Vec<_> = events
                 .into_iter()
