@@ -42,7 +42,7 @@ agent-sessions search --command chrome-cli --status error
 Copy references from search results to inspect a match or read its conversation:
 
 ```sh
-agent-sessions show 'EVENT_REF'
+agent-sessions event 'EVENT_REF'
 agent-sessions read 'SESSION_REF'
 agent-sessions read 'SESSION_REF' --include-tools
 ```
@@ -50,7 +50,7 @@ agent-sessions read 'SESSION_REF' --include-tools
 Read a known session UUID:
 
 ```sh
-agent-sessions conversation --agent pi --session SESSION-UUID
+agent-sessions read SESSION-UUID
 ```
 
 Recorded text may contain sensitive information. Review it before sharing.

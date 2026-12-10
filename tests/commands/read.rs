@@ -72,9 +72,9 @@ fn shows_focused_messages_and_tools_with_chronological_context() {
     let focus = events::one(&selected);
     let reference = events::text(focus, "reference");
     for (arguments, count) in [
-        (vec!["show", reference, "--jsonl"], 5),
-        (vec!["show", reference, "--context", "1", "--jsonl"], 3),
-        (vec!["show", reference, "--context", "0", "--jsonl"], 1),
+        (vec!["event", reference, "--jsonl"], 5),
+        (vec!["event", reference, "--context", "1", "--jsonl"], 3),
+        (vec!["event", reference, "--context", "0", "--jsonl"], 1),
     ] {
         let output = fixtures::run(home, &arguments);
         let shown = events::jsonl(&output);
@@ -96,7 +96,7 @@ fn shows_focused_messages_and_tools_with_chronological_context() {
     let output = fixtures::run(
         home,
         &[
-            "show",
+            "event",
             events::text(message, "reference"),
             "--context",
             "0",
@@ -104,7 +104,7 @@ fn shows_focused_messages_and_tools_with_chronological_context() {
         ],
     );
     assert_eq!(events::one(&events::jsonl(&output)), message);
-    let plain = fixtures::run(home, &["show", reference, "--context", "0"]);
+    let plain = fixtures::run(home, &["event", reference, "--context", "0"]);
     assert!(plain.status.success());
     let text = binary::stdout(&plain);
     assert!(text.contains("chrome-cli pages"));
@@ -129,7 +129,7 @@ fn preserves_structured_and_dynamic_inputs_without_executing_them() {
     let shown = fixtures::run(
         home,
         &[
-            "show",
+            "event",
             events::text(dynamic_tool, "reference"),
             "--context",
             "0",
@@ -155,7 +155,7 @@ fn keeps_references_after_append_and_rejects_replaced_events() {
         r#"{"type":"message","timestamp":"2026-03-01T10:00:10Z","message":{"role":"user","content":"appended message"}}"#
     );
     fixtures::fixture(home, &[(events::PI.0, &appended)]);
-    let shown = fixtures::run(home, &["show", reference, "--context", "0", "--jsonl"]);
+    let shown = fixtures::run(home, &["event", reference, "--context", "0", "--jsonl"]);
     assert_eq!(events::one(&events::jsonl(&shown)), focus);
     let read = fixtures::run(home, &["read", session, "--jsonl"]);
     assert!(
@@ -165,7 +165,7 @@ fn keeps_references_after_append_and_rejects_replaced_events() {
     );
     let replaced = appended.replace("Needle user request", "replacement request");
     fixtures::fixture(home, &[(events::PI.0, &replaced)]);
-    let stale = fixtures::run(home, &["show", reference, "--jsonl"]);
+    let stale = fixtures::run(home, &["event", reference, "--jsonl"]);
     assert!(!stale.status.success());
     assert_eq!(binary::stdout(&stale), "");
     assert_ne!(binary::stderr(&stale), "");
@@ -200,7 +200,7 @@ fn preserves_terminal_controls_in_jsonl_and_escapes_human_output() {
     for arguments in [
         vec!["search", "control"],
         vec!["read", session],
-        vec!["show", reference, "--context", "0"],
+        vec!["event", reference, "--context", "0"],
     ] {
         let output = fixtures::run(home, &arguments);
         assert!(output.status.success());
@@ -221,12 +221,31 @@ fn rejects_invalid_or_missing_opaque_references_without_partial_output() {
             "0000000000000000000000000000000000000000000000000000000000000000",
             "--jsonl",
         ],
-        vec!["show", "invalid-reference", "--jsonl"],
-        vec!["show", "invalid-reference", "--context", "-1", "--jsonl"],
+        vec!["event", "invalid-reference", "--jsonl"],
+        vec!["event", "invalid-reference", "--context", "-1", "--jsonl"],
     ] {
         let output = fixtures::run(home, &arguments);
         assert!(!output.status.success());
         assert_eq!(binary::stdout(&output), "");
         assert_ne!(binary::stderr(&output), "");
+    }
+}
+
+#[test]
+fn rejects_removed_show_command() {
+    let directory = events::home();
+    let home = directory.path();
+    let selected = events::search(home, &["Needle user request"]);
+    let focus = events::one(&selected);
+    let reference = events::text(focus, "reference");
+    for arguments in [
+        vec!["show", reference],
+        vec!["show", reference, "--jsonl"],
+        vec!["show", "--help"],
+    ] {
+        let output = fixtures::run(home, &arguments);
+        assert!(!output.status.success());
+        assert_eq!(binary::stdout(&output), "");
+        assert!(binary::stderr(&output).contains("unrecognized subcommand 'show'"));
     }
 }

@@ -11,7 +11,16 @@ fn describes_audit_commands() {
     assert!(help.contains("Find command usage"));
     assert!(help.contains("search"));
     assert!(help.contains("read"));
-    assert!(help.contains("show"));
+    let event = help
+        .lines()
+        .find(|line| line.trim_start().starts_with("event "))
+        .expect("canonical event command");
+    assert!(!event.contains("show"));
+    assert!(
+        !help
+            .lines()
+            .any(|line| line.trim_start().starts_with("show "))
+    );
     assert!(help.contains("Read a conversation by session UUID, optionally filtered by agent"));
     assert!(help.contains("Read a conversation by session UUID or reference"));
     assert!(help.contains("Show version and build metadata"));
@@ -30,7 +39,7 @@ fn search_help_explains_filters_and_examples() {
         "Search only this project directory",
         "Include events at or after this time",
         "agent-sessions search --command chrome-cli --status error",
-        "Copy an event reference into show",
+        "Copy an event reference into event",
     ] {
         assert!(help.contains(description), "Missing help: {description}");
     }
@@ -40,7 +49,7 @@ fn search_help_explains_filters_and_examples() {
 fn inspection_help_explains_references_and_output() {
     for (command, descriptions) in [
         (
-            "show",
+            "event",
             [
                 "Event reference copied from search",
                 "Nearby events on each side",

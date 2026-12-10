@@ -18,13 +18,14 @@ Use a result's `reference` to inspect it.
 Use its `session` to read the conversation:
 
 ```sh
-agent-sessions show 'EVENT_REF' --jsonl
+agent-sessions event 'EVENT_REF' --jsonl
 agent-sessions read 'SESSION_REF' --jsonl
 agent-sessions read 'SESSION_REF' --include-tools --jsonl
 ```
 
-Read a known session UUID with `agent-sessions conversation --agent AGENT --session UUID`.
-Ask which agent if it is missing.
+Read a known session UUID with `agent-sessions read UUID --jsonl`.
+Omit `--agent` normally.
+If the CLI reports ambiguity, ask which agent and retry with `--agent AGENT`.
 
 Use `agent-sessions search --help` for filters.
 

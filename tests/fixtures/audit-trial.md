@@ -12,7 +12,7 @@ cp -R tests/fixtures/audit/. "$fixture_home/"
 The first command lists requests across Pi, Claude and Codex. The project filter leaves two Pi requests. Copy the `REF` from the row with outcome `error` and replace `REF` below:
 
 ```sh
-(cd "$fixture_home" && HOME="$fixture_home" agent-sessions show REF)
+(cd "$fixture_home" && HOME="$fixture_home" agent-sessions event REF)
 ```
 
 The focused row shows `FLAG=fixture-secret sandbox /usr/bin/chrome-cli navigate 'https://example.invalid/?token=fixture-secret' --session fixture-session-secret`.
@@ -32,7 +32,7 @@ The audit does not resolve variables, aliases, shell functions or commands const
 
 An outcome applies to the provider tool call rather than an individual pipeline stage. Codex tool output is never outcome evidence. Missing or contradictory evidence stays `unknown`.
 
-`show` displays the original recorded shell source without redaction or execution. Reports expose recorded project paths. Filesystem diagnostics can expose full provider directory and transcript paths.
+`event` displays the original recorded shell source without redaction or execution. Reports expose recorded project paths. Filesystem diagnostics can expose full provider directory and transcript paths.
 
 References include a fingerprint of the request record and its transcript coordinates. Replacing the record or moving the transcript invalidates its reference.
 

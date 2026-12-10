@@ -1,10 +1,10 @@
 mod conversation;
+mod event;
 mod help;
 mod read;
 mod search;
 mod search_boundaries;
 mod session_identity;
 mod session_resolution;
-mod show;
 mod tools;
 mod version;

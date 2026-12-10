@@ -25,7 +25,7 @@ fn shows_recorded_source_for_first_failure_then_retry() {
         .find(|line| line.contains("\terror\t"))
         .and_then(|line| line.rsplit('\t').next())
         .expect("failure reference");
-    let shown = run(home, &["show", reference]);
+    let shown = run(home, &["event", reference]);
     assert!(shown.status.success());
     assert_eq!(stderr(&shown), "");
     let details = stdout(&shown);
@@ -64,7 +64,7 @@ fn preserves_option_values_and_arguments_after_terminator() {
         .nth(1)
         .and_then(|line| line.rsplit('\t').next())
         .expect("first attempt reference");
-    let shown = run(home, &["show", reference]);
+    let shown = run(home, &["event", reference]);
     assert!(shown.status.success());
     let details = stdout(&shown);
     let arguments: Vec<_> = details
@@ -101,7 +101,7 @@ fn preserves_dynamic_source_and_nearby_selection_without_running_commands() {
         .nth(4)
         .and_then(|line| line.rsplit('\t').next())
         .expect("dynamic request reference");
-    let shown = run(home, &["show", reference]);
+    let shown = run(home, &["event", reference]);
     assert!(shown.status.success());
     assert_eq!(stderr(&shown), "");
     let details = stdout(&shown);
@@ -151,7 +151,7 @@ fn preserves_multiline_source_and_tabs() {
         .nth(1)
         .and_then(|line| line.rsplit('\t').next())
         .expect("multiline request reference");
-    let shown = run(home, &["show", reference]);
+    let shown = run(home, &["event", reference]);
     assert!(shown.status.success());
     assert_eq!(stderr(&shown), "");
     let details = stdout(&shown);
@@ -182,7 +182,7 @@ fn rejects_old_reference_after_same_line_request_replacement() {
     let (path, contents) = ALPHA;
     let changed = contents.replace("fixture-session-secret", "replacement-session-secret");
     fixture(home, &[(path, &changed)]);
-    let stale = run(home, &["show", reference]);
+    let stale = run(home, &["event", reference]);
     assert!(!stale.status.success());
     let warnings = stderr(&stale);
     assert!(warnings.contains("attempt reference not found"));
@@ -192,7 +192,7 @@ fn rejects_old_reference_after_same_line_request_replacement() {
 }
 
 #[test]
-fn rejects_new_only_options_for_legacy_show_references() {
+fn rejects_new_only_options_for_legacy_references() {
     let directory = tempfile::tempdir().expect("synthetic HOME");
     let home = directory.path();
     fixture(home, &[ALPHA]);
@@ -205,8 +205,8 @@ fn rejects_new_only_options_for_legacy_show_references() {
         .and_then(|line| line.rsplit('\t').next())
         .expect("legacy failure reference");
     for arguments in [
-        vec!["show", reference, "--jsonl"],
-        vec!["show", reference, "--context", "0"],
+        vec!["event", reference, "--jsonl"],
+        vec!["event", reference, "--context", "0"],
     ] {
         let output = run(home, &arguments);
         assert!(!output.status.success());

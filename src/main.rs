@@ -6,7 +6,7 @@ mod utils;
 use std::process::ExitCode;
 
 use clap::Parser as _;
-use commands::{conversation, read, search, show, tools, version};
+use commands::{conversation, event, read, search, tools, version};
 use utils::output::Output;
 
 #[derive(Debug, clap::Parser)]
@@ -20,15 +20,15 @@ struct Arguments {
 enum Command {
     #[command(about = "Read a conversation by session UUID, optionally filtered by agent")]
     Conversation(conversation::Arguments),
+    #[command(about = "Inspect a message or tool call with nearby context")]
+    Event(event::Arguments),
     #[command(about = "Read a conversation by session UUID or reference")]
     Read(read::Arguments),
     #[command(
         about = "Find conversations and tool calls",
-        after_help = "Examples:\n  agent-sessions search 'authentication bug'\n  agent-sessions search --command chrome-cli\n  agent-sessions search --status error\n  agent-sessions search --command chrome-cli --status error\n\nCopy an event reference into show, or a session reference into read."
+        after_help = "Examples:\n  agent-sessions search 'authentication bug'\n  agent-sessions search --command chrome-cli\n  agent-sessions search --status error\n  agent-sessions search --command chrome-cli --status error\n\nCopy an event reference into event, or a session reference into read."
     )]
     Search(search::Arguments),
-    #[command(about = "Inspect a message or tool call with nearby context")]
-    Show(show::Arguments),
     #[command(about = "Find command usage (prefer search --command)")]
     Tools(tools::Arguments),
     #[command(about = "Show version and build metadata")]
@@ -41,7 +41,7 @@ async fn run(command: Command) -> Output {
         Command::Search(arguments) => search::run(arguments).await,
         Command::Read(arguments) => read::run(arguments).await,
         Command::Tools(arguments) => tools::run(arguments).await,
-        Command::Show(arguments) => show::run(arguments).await,
+        Command::Event(arguments) => event::run(arguments).await,
         Command::Version => version::run(),
     }
 }
