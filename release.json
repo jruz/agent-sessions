@@ -1,21 +1,21 @@
 {
-  "version": "0.0.4",
+  "version": "0.0.5",
   "platforms": {
     "x86_64-linux": {
       "asset": "agent-sessions-unknown-linux-musl-x86_64",
-      "hash": "sha256-M1ptkH6aQKb8d3HjAWVGzN5TKqFnVaFg7zeJhEl0ET0="
+      "hash": "sha256-lSVtHFciMulV8SGu+NITOqDD/ph/VjYG/e3FbXvCtG8="
     },
     "aarch64-linux": {
       "asset": "agent-sessions-unknown-linux-musl-aarch64",
-      "hash": "sha256-hQAbpP1XvJc+Ml6HbICGauJAZwmFrygN9r+gnDSOf04="
+      "hash": "sha256-U9ZcOdTwgC9/AdL9rj0lKpwNPOHx2XqCVq6EVavMsCE="
     },
     "x86_64-darwin": {
       "asset": "agent-sessions-apple-darwin-x86_64",
-      "hash": "sha256-sXFaGsnvusGBRZsthJsvuuTKMVzyuT6vw+RhSpWcvvc="
+      "hash": "sha256-QpC4PoFN8Pf3wo2UarM1V1giE/Vl41WTgjN2K+7k1KM="
     },
     "aarch64-darwin": {
       "asset": "agent-sessions-apple-darwin-aarch64",
-      "hash": "sha256-6Tss2oF3AZtA4cqIvVFnC80SC59hju0DECv5kXJTEaw="
+      "hash": "sha256-YcjSAIPuSbp/sK7AdlpeX8ikqVnkwvunAMJqIx4s6D4="
     }
   }
 }
