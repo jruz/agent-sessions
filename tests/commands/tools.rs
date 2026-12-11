@@ -113,6 +113,52 @@ fn finds_substitutions_and_control_flow_without_matching_literal_data() {
 }
 
 #[test]
+fn finds_commands_beyond_eight_nested_launchers_shells_and_substitutions() {
+    let command = "chrome-cli pages; touch transcript-executed";
+    let depth: usize = 12;
+    let launchers = format!(
+        "{}sh -c '{command}'",
+        "sandbox exec command -p env A=B ".repeat(depth)
+    );
+    let shell_source = command.to_string();
+    let shells = (0..depth).fold(shell_source, |source, _| {
+        let escaped = source.replace('\'', "'\\''");
+        format!("sh -c '{escaped}'")
+    });
+    let substitution_source = command.to_string();
+    let substitutions = (0..depth).fold(substitution_source, |source, _| {
+        format!("echo \"$({source})\"")
+    });
+    for source in [launchers, shells, substitutions] {
+        let directory = tempfile::tempdir().expect("synthetic HOME");
+        let home = directory.path();
+        let session = serde_json::json!({"type": "session", "cwd": "/synthetic/deep"});
+        let request = serde_json::json!({
+            "type": "message",
+            "timestamp": "2026-01-06T03:04:01Z",
+            "message": {
+                "role": "assistant",
+                "content": [{
+                    "type": "toolCall",
+                    "id": "deep",
+                    "name": "bash",
+                    "arguments": {"command": source}
+                }]
+            }
+        });
+        let transcript = format!("{session}\n{request}\n");
+        fixture(home, &[(".pi/agent/sessions/deep/demo.jsonl", &transcript)]);
+        let output = run(home, &["tools", "--command", "chrome-cli"]);
+        assert!(output.status.success());
+        assert_eq!(stderr(&output), "");
+        let rows = stdout(&output);
+        assert_eq!(rows.lines().count(), 2, "command: {source}");
+        assert!(rows.contains("03:04:01Z\tunknown\t"));
+        assert!(!home.join("transcript-executed").exists());
+    }
+}
+
+#[test]
 fn reads_codex_shell_functions_but_not_opaque_tools_or_output_status() {
     let directory = tempfile::tempdir().expect("synthetic HOME");
     let home = directory.path();

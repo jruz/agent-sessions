@@ -16,7 +16,7 @@ pub struct Invocation {
 
 pub fn invocations(source: &str) -> Result<Vec<Invocation>, Error> {
     let mut found = Vec::new();
-    inspect(source, 0, &mut found)?;
+    inspect(source, &mut found)?;
     Ok(found)
 }
 
@@ -31,21 +31,17 @@ fn options() -> brush_parser::ParserOptions {
     }
 }
 
-fn inspect(source: &str, depth: usize, found: &mut Vec<Invocation>) -> Result<(), Error> {
+fn inspect(source: &str, found: &mut Vec<Invocation>) -> Result<(), Error> {
     let reader = io::Cursor::new(source);
     let options = options();
     let mut parser = brush_parser::Parser::new(reader, &options);
     for list in &parser.parse_program()?.complete_commands {
-        inspect_list(list, depth, found)?;
+        inspect_list(list, found)?;
     }
     Ok(())
 }
 
-fn inspect_list(
-    list: &ast::CompoundList,
-    depth: usize,
-    found: &mut Vec<Invocation>,
-) -> Result<(), Error> {
+fn inspect_list(list: &ast::CompoundList, found: &mut Vec<Invocation>) -> Result<(), Error> {
     for item in &list.0 {
         let branches = item.0.additional.iter().map(|branch| match branch {
             ast::AndOr::And(pipeline) | ast::AndOr::Or(pipeline) => pipeline,
@@ -54,86 +50,77 @@ fn inspect_list(
             .chain(branches)
             .flat_map(|pipeline| &pipeline.seq)
         {
-            inspect_command(command, depth, found)?;
+            inspect_command(command, found)?;
         }
     }
     Ok(())
 }
 
-fn inspect_command(
-    command: &ast::Command,
-    depth: usize,
-    found: &mut Vec<Invocation>,
-) -> Result<(), Error> {
+fn inspect_command(command: &ast::Command, found: &mut Vec<Invocation>) -> Result<(), Error> {
     match command {
-        ast::Command::Simple(simple) => inspect_simple(simple, depth, found),
-        ast::Command::Compound(compound, _) => inspect_compound(compound, depth, found),
+        ast::Command::Simple(simple) => inspect_simple(simple, found),
+        ast::Command::Compound(compound, _) => inspect_compound(compound, found),
         ast::Command::Function(_) => Ok(()),
     }
 }
 
 fn inspect_compound(
     compound: &ast::CompoundCommand,
-    depth: usize,
     found: &mut Vec<Invocation>,
 ) -> Result<(), Error> {
     match compound {
-        ast::CompoundCommand::Subshell(group) => inspect_list(&group.list, depth, found)?,
-        ast::CompoundCommand::BraceGroup(group) => inspect_list(&group.list, depth, found)?,
+        ast::CompoundCommand::Subshell(group) => inspect_list(&group.list, found)?,
+        ast::CompoundCommand::BraceGroup(group) => inspect_list(&group.list, found)?,
         ast::CompoundCommand::IfClause(branch) => {
-            inspect_list(&branch.condition, depth, found)?;
-            inspect_list(&branch.then, depth, found)?;
+            inspect_list(&branch.condition, found)?;
+            inspect_list(&branch.then, found)?;
             for clause in branch.elses.iter().flatten() {
                 if let Some(condition) = &clause.condition {
-                    inspect_list(condition, depth, found)?;
+                    inspect_list(condition, found)?;
                 }
-                inspect_list(&clause.body, depth, found)?;
+                inspect_list(&clause.body, found)?;
             }
         }
         ast::CompoundCommand::ForClause(loop_command) => {
             for value in loop_command.values.iter().flatten() {
-                inspect_word(value, depth, found)?;
+                inspect_word(value, found)?;
             }
-            inspect_list(&loop_command.body.list, depth, found)?;
+            inspect_list(&loop_command.body.list, found)?;
         }
         ast::CompoundCommand::ArithmeticForClause(loop_command) => {
-            inspect_list(&loop_command.body.list, depth, found)?;
+            inspect_list(&loop_command.body.list, found)?;
         }
         ast::CompoundCommand::WhileClause(loop_command)
         | ast::CompoundCommand::UntilClause(loop_command) => {
-            inspect_list(&loop_command.0, depth, found)?;
-            inspect_list(&loop_command.1.list, depth, found)?;
+            inspect_list(&loop_command.0, found)?;
+            inspect_list(&loop_command.1.list, found)?;
         }
         ast::CompoundCommand::CaseClause(branch) => {
-            inspect_word(&branch.value, depth, found)?;
+            inspect_word(&branch.value, found)?;
             for case in &branch.cases {
                 for pattern in &case.patterns {
-                    inspect_word(pattern, depth, found)?;
+                    inspect_word(pattern, found)?;
                 }
                 if let Some(body) = &case.cmd {
-                    inspect_list(body, depth, found)?;
+                    inspect_list(body, found)?;
                 }
             }
         }
-        ast::CompoundCommand::Coprocess(process) => inspect_command(&process.body, depth, found)?,
+        ast::CompoundCommand::Coprocess(process) => inspect_command(&process.body, found)?,
         ast::CompoundCommand::Arithmetic(_) | ast::CompoundCommand::ExtendedTest(_) => (),
     }
     Ok(())
 }
 
-fn inspect_simple(
-    simple: &ast::SimpleCommand,
-    depth: usize,
-    found: &mut Vec<Invocation>,
-) -> Result<(), Error> {
+fn inspect_simple(simple: &ast::SimpleCommand, found: &mut Vec<Invocation>) -> Result<(), Error> {
     for item in simple.prefix.iter().flat_map(|prefix| &prefix.0) {
-        inspect_item(item, depth, found)?;
+        inspect_item(item, found)?;
     }
     if let Some(executable) = &simple.word_or_name {
-        inspect_word(executable, depth, found)?;
+        inspect_word(executable, found)?;
         let mut words = vec![literal(executable)?];
         for item in simple.suffix.iter().flat_map(|suffix| &suffix.0) {
-            inspect_item(item, depth, found)?;
+            inspect_item(item, found)?;
             match item {
                 ast::CommandPrefixOrSuffixItem::Word(value)
                 | ast::CommandPrefixOrSuffixItem::AssignmentWord(_, value) => {
@@ -144,59 +131,55 @@ fn inspect_simple(
                 ast::CommandPrefixOrSuffixItem::IoRedirect(_) => (),
             }
         }
-        inspect_words(&words, depth, found)?;
+        inspect_words(&words, found)?;
     }
     Ok(())
 }
 
 fn inspect_item(
     item: &ast::CommandPrefixOrSuffixItem,
-    depth: usize,
     found: &mut Vec<Invocation>,
 ) -> Result<(), Error> {
     match item {
-        ast::CommandPrefixOrSuffixItem::Word(value) => inspect_word(value, depth, found)?,
+        ast::CommandPrefixOrSuffixItem::Word(value) => inspect_word(value, found)?,
         ast::CommandPrefixOrSuffixItem::AssignmentWord(assignment, _) => match &assignment.value {
-            ast::AssignmentValue::Scalar(value) => inspect_word(value, depth, found)?,
+            ast::AssignmentValue::Scalar(value) => inspect_word(value, found)?,
             ast::AssignmentValue::Array(values) => {
                 for (key, value) in values {
                     if let Some(key) = key {
-                        inspect_word(key, depth, found)?;
+                        inspect_word(key, found)?;
                     }
-                    inspect_word(value, depth, found)?;
+                    inspect_word(value, found)?;
                 }
             }
         },
         ast::CommandPrefixOrSuffixItem::ProcessSubstitution(_, process) => {
-            inspect_list(&process.list, depth, found)?;
+            inspect_list(&process.list, found)?;
         }
         ast::CommandPrefixOrSuffixItem::IoRedirect(_) => (),
     }
     Ok(())
 }
 
-fn inspect_word(value: &ast::Word, depth: usize, found: &mut Vec<Invocation>) -> Result<(), Error> {
+fn inspect_word(value: &ast::Word, found: &mut Vec<Invocation>) -> Result<(), Error> {
     let options = options();
     let pieces = word::parse(&value.value, &options)?;
-    inspect_pieces(&pieces, depth, found)
+    inspect_pieces(&pieces, found)
 }
 
 fn inspect_pieces(
     pieces: &[word::WordPieceWithSource],
-    depth: usize,
     found: &mut Vec<Invocation>,
 ) -> Result<(), Error> {
     for piece in pieces {
         match &piece.piece {
             word::WordPiece::CommandSubstitution(source)
-            | word::WordPiece::BackquotedCommandSubstitution(source)
-                if depth < 8 =>
-            {
-                inspect(source, depth + 1, found)?;
+            | word::WordPiece::BackquotedCommandSubstitution(source) => {
+                inspect(source, found)?;
             }
             word::WordPiece::DoubleQuotedSequence(nested)
             | word::WordPiece::GettextDoubleQuotedSequence(nested) => {
-                inspect_pieces(nested, depth, found)?;
+                inspect_pieces(nested, found)?;
             }
             word::WordPiece::Text(_)
             | word::WordPiece::SingleQuotedText(_)
@@ -204,19 +187,13 @@ fn inspect_pieces(
             | word::WordPiece::EscapeSequence(_)
             | word::WordPiece::TildeExpansion(_)
             | word::WordPiece::ParameterExpansion(_)
-            | word::WordPiece::ArithmeticExpression(_)
-            | word::WordPiece::CommandSubstitution(_)
-            | word::WordPiece::BackquotedCommandSubstitution(_) => (),
+            | word::WordPiece::ArithmeticExpression(_) => (),
         }
     }
     Ok(())
 }
 
-fn inspect_words(
-    words: &[Option<String>],
-    depth: usize,
-    found: &mut Vec<Invocation>,
-) -> Result<(), Error> {
+fn inspect_words(words: &[Option<String>], found: &mut Vec<Invocation>) -> Result<(), Error> {
     if let Some((Some(executable), arguments)) = words.split_first()
         && let Some(name) = executable
             .rsplit('/')
@@ -226,9 +203,7 @@ fn inspect_words(
         found.push(Invocation {
             name: name.to_string(),
         });
-        if depth < 8 {
-            inspect_launcher(name, arguments, depth + 1, found)?;
-        }
+        inspect_launcher(name, arguments, found)?;
     }
     Ok(())
 }
@@ -236,29 +211,28 @@ fn inspect_words(
 fn inspect_launcher(
     name: &str,
     arguments: &[Option<String>],
-    depth: usize,
     found: &mut Vec<Invocation>,
 ) -> Result<(), Error> {
     let mut args = arguments.iter();
     match name {
-        "sandbox" | "exec" => inspect_words(arguments, depth, found)?,
+        "sandbox" | "exec" => inspect_words(arguments, found)?,
         "command" => {
             let start = arguments
                 .iter()
                 .position(|arg| !matches!(arg.as_deref(), Some("-p" | "--")));
-            inspect_operand(arguments, start, depth, found)?;
+            inspect_operand(arguments, start, found)?;
         }
         "env" => {
             let start = arguments
                 .iter()
                 .position(|arg| !matches!(arg.as_deref(), Some(value) if assignment(value)));
-            inspect_operand(arguments, start, depth, found)?;
+            inspect_operand(arguments, start, found)?;
         }
         "bash" | "sh" | "dash" | "ksh" | "zsh" => {
             if matches!(args.next().and_then(Option::as_deref), Some("-c" | "-lc"))
                 && let Some(Some(source)) = args.next()
             {
-                inspect(source, depth, found)?;
+                inspect(source, found)?;
             }
         }
         _ => (),
@@ -269,13 +243,12 @@ fn inspect_launcher(
 fn inspect_operand(
     arguments: &[Option<String>],
     start: Option<usize>,
-    depth: usize,
     found: &mut Vec<Invocation>,
 ) -> Result<(), Error> {
     if let Some(remaining) = start.and_then(|index| arguments.get(index..))
         && matches!(remaining.first(), Some(Some(value)) if !value.starts_with('-'))
     {
-        inspect_words(remaining, depth, found)?;
+        inspect_words(remaining, found)?;
     }
     Ok(())
 }
