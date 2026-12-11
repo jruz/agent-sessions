@@ -54,7 +54,7 @@ async fn event_show(arguments: &Arguments) -> Output {
     .await;
     match result {
         Ok((events, diagnostics)) => Output {
-            text: view::render(&events, arguments.jsonl, false, None),
+            text: view::render(&events, arguments.jsonl),
             diagnostics,
             success: true,
         },

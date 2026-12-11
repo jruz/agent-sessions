@@ -22,6 +22,37 @@ fn lists_all_providers_and_event_kinds_without_a_query() {
 }
 
 #[test]
+fn preserves_full_messages_and_tool_text_in_human_readable_search() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    let padding = "\u{9577}".repeat(500);
+    let message = format!("message-start {padding} Needle user request {padding} message-end");
+    let input = format!("chrome-cli {padding} Needle input {padding} input-end");
+    let output = format!("output-start {padding} Needle browser failure {padding} output-end");
+    let transcript = events::PI
+        .1
+        .replace("Needle user request", &message)
+        .replace("chrome-cli pages", &input)
+        .replace("Needle browser failure", &output);
+    fixtures::fixture(home, &[(events::PI.0, &transcript)]);
+    for (scope, query, expected) in [
+        ("conversations", "Needle user request", message.as_str()),
+        ("inputs", "Needle input", input.as_str()),
+        ("outputs", "Needle browser failure", output.as_str()),
+    ] {
+        let result = fixtures::run(home, &["search", query, "--in", scope]);
+        assert!(result.status.success());
+        assert!(binary::stdout(&result).contains(expected), "{scope}");
+    }
+    let result = fixtures::run(home, &["search"]);
+    assert!(result.status.success());
+    let rendered = binary::stdout(&result);
+    for expected in [&message, &input, &output] {
+        assert!(rendered.contains(expected));
+    }
+}
+
+#[test]
 fn searches_literal_case_sensitive_text_in_each_scope() {
     let directory = events::home();
     let home = directory.path();

@@ -54,21 +54,15 @@ fn json(event: &Event) -> serde_json::Value {
     serde_json::Value::Object(fields)
 }
 
-pub fn render(events: &[Event], jsonl: bool, brief: bool, query: Option<&str>) -> String {
+pub fn render(events: &[Event], jsonl: bool) -> String {
     let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
     events
         .iter()
-        .map(|event| render_event(event, jsonl, brief, color, query))
+        .map(|event| render_event(event, jsonl, color))
         .collect()
 }
 
-fn render_event(
-    event: &Event,
-    jsonl: bool,
-    brief: bool,
-    color: bool,
-    query: Option<&str>,
-) -> String {
+fn render_event(event: &Event, jsonl: bool, color: bool) -> String {
     if jsonl {
         return format!("{}\n", json(event));
     }
@@ -94,7 +88,7 @@ fn render_event(
                 (Role::User, false) => "User:",
                 (Role::Assistant, false) => "Agent:",
             };
-            format!("{speaker}\n{}", visible(text, brief, query))
+            format!("{speaker}\n{}", escape(text))
         }
         Content::Tool {
             tool,
@@ -103,7 +97,7 @@ fn render_event(
             status,
             ..
         } => {
-            let output = output.as_deref().map(|text| visible(text, brief, query));
+            let output = output.as_deref().map(escape);
             let output = match output {
                 Some(output) => output,
                 None => "(no recorded output)".to_string(),
@@ -112,30 +106,9 @@ fn render_event(
                 "Tool: {} [{}]\nInput:\n{}\nOutput:\n{output}",
                 escape(tool),
                 model::status_name(*status),
-                visible(input, brief, query)
+                escape(input)
             )
         }
     };
     format!("{}{content}\n\n", escape(&metadata))
-}
-
-fn visible(text: &str, brief: bool, query: Option<&str>) -> String {
-    if !brief {
-        return escape(text);
-    }
-    let offset = query.and_then(|query| text.find(query));
-    let start = match offset {
-        Some(offset) => text
-            .char_indices()
-            .take_while(|(index, _)| *index < offset)
-            .count()
-            .saturating_sub(40),
-        None => 0,
-    };
-    let length = match query {
-        Some(query) => 240.max(query.chars().count() + 40),
-        None => 240,
-    };
-    let snippet = text.chars().skip(start).take(length).collect::<String>();
-    escape(&snippet)
 }

@@ -26,8 +26,7 @@ async fn search(arguments: Arguments) -> Result<Output, Error> {
             }
         }
     }
-    let query = filter.arguments.query.as_deref();
-    let text = view::render(&matched, filter.arguments.jsonl, true, query);
+    let text = view::render(&matched, filter.arguments.jsonl);
     Ok(Output {
         text,
         diagnostics,

@@ -30,7 +30,7 @@ pub async fn run(arguments: Arguments) -> Output {
                 })
                 .collect();
             Output {
-                text: view::render(&events, arguments.jsonl, false, None),
+                text: view::render(&events, arguments.jsonl),
                 diagnostics,
                 success: true,
             }
