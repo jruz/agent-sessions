@@ -42,6 +42,37 @@ fn reads_the_search_session_hash_with_optional_paired_tools() {
 }
 
 #[test]
+fn reads_large_messages_with_and_without_a_trailing_newline() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    let size: usize = 2 * 1024 * 1024;
+    let text = "x".repeat(size);
+    let session = "77777777-7777-4777-8777-777777777777";
+    let header = serde_json::json!({
+        "type": "session", "id": session, "cwd": "/synthetic/large"
+    });
+    let message = serde_json::json!({
+        "type": "message",
+        "timestamp": "2026-03-03T10:00:00Z",
+        "message": {"role": "user", "content": text}
+    });
+    for ending in ["\n", ""] {
+        let transcript = format!("{header}\n{message}{ending}");
+        fixtures::fixture(
+            home,
+            &[(
+                ".pi/agent/sessions/large/77777777-7777-4777-8777-777777777777.jsonl",
+                &transcript,
+            )],
+        );
+        let output = fixtures::run(home, &["read", session, "--jsonl"]);
+        assert_eq!(binary::stderr(&output), "");
+        let conversation = events::jsonl(&output);
+        assert_eq!(events::text(events::one(&conversation), "text"), text);
+    }
+}
+
+#[test]
 fn resolves_each_provider_without_crossing_sessions() {
     let directory = events::home();
     let home = directory.path();

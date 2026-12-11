@@ -132,25 +132,21 @@ fn reads_codex_shell_functions_but_not_opaque_tools_or_output_status() {
 }
 
 #[test]
-fn skips_oversized_records_and_resumes_at_the_next_line() {
+fn reads_large_records_and_continues_at_the_next_line() {
     let directory = tempfile::tempdir().expect("synthetic HOME");
     let home = directory.path();
     let (path, records) = ALPHA;
     let size: usize = 1024 * 1024;
     let padding = "x".repeat(size);
-    let contents = format!(
-        "fixture-private-oversized-{padding}\n{records}fixture-private-oversized-{padding}"
-    );
+    let record = serde_json::json!({"type": "custom", "data": padding});
+    let contents = format!("{record}\n{records}{record}");
     fixture(home, &[(path, &contents)]);
     let output = run(home, &["tools", "--command", "chrome-cli"]);
     assert!(output.status.success());
     let rows = stdout(&output);
     assert!(rows.contains("\terror\t"));
     assert!(rows.contains("\tsuccess\t"));
-    let warnings = stderr(&output);
-    assert!(warnings.contains("line 1: record exceeds 1048576 bytes"));
-    assert!(warnings.contains("line 7: record exceeds 1048576 bytes"));
-    assert!(!warnings.contains("fixture-private-oversized"));
+    assert_eq!(stderr(&output), "");
 }
 
 #[test]

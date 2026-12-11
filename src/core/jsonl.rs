@@ -1,8 +1,6 @@
-use std::{io, path};
+use std::path;
 
 use tokio::io::AsyncBufReadExt as _;
-
-const RECORD_LIMIT: usize = 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 enum Error {
@@ -34,13 +32,12 @@ where
     let mut line = 0;
     loop {
         bytes.clear();
-        match read_record(&mut reader, &mut bytes).await {
-            Ok(None) => break,
-            Ok(Some(oversized)) => {
+        match reader.read_until(b'\n', &mut bytes).await {
+            Ok(0) => break,
+            Ok(_) => {
                 line += 1;
-                if oversized {
-                    issues.push(format!("line {line}: record exceeds {RECORD_LIMIT} bytes"));
-                    continue;
+                if bytes.last() == Some(&b'\n') {
+                    bytes.pop();
                 }
                 if !bytes.iter().all(u8::is_ascii_whitespace) {
                     match parse(&bytes) {
@@ -56,40 +53,6 @@ where
         }
     }
     issues
-}
-
-async fn read_record(
-    reader: &mut tokio::io::BufReader<tokio::fs::File>,
-    bytes: &mut Vec<u8>,
-) -> io::Result<Option<bool>> {
-    let mut oversized = false;
-    loop {
-        let chunk = reader.fill_buf().await?;
-        if chunk.is_empty() {
-            let status = (oversized || !bytes.is_empty()).then_some(oversized);
-            return Ok(status);
-        }
-        let newline = chunk.iter().position(|byte| *byte == b'\n');
-        let length = match newline {
-            Some(end) => end,
-            None => chunk.len(),
-        };
-        if !oversized && let Some(part) = chunk.get(..length) {
-            if bytes.len() + part.len() <= RECORD_LIMIT {
-                bytes.extend_from_slice(part);
-            } else {
-                oversized = true;
-            }
-        }
-        let terminated = newline.is_some();
-        let delimiter = usize::from(terminated);
-        reader.consume(length + delimiter);
-        if terminated {
-            break;
-        }
-    }
-    let status = Some(oversized);
-    Ok(status)
 }
 
 fn parse(bytes: &[u8]) -> Result<serde_json::Value, Error> {
