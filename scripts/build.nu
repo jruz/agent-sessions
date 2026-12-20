@@ -22,23 +22,18 @@ def build-command [build: record]: nothing -> string {
     [
         'set -euo pipefail'
         $"mkdir --parents ($DIST_DIR)"
-        $"rustup toolchain install ($build.toolchain) --profile minimal --no-self-update --target ($install_targets)"
+        'exec 9>/build-cache/build.lock'
+        'flock 9'
+        $"flock /usr/local/rustup/install.lock rustup toolchain install ($build.toolchain) --profile minimal --no-self-update --target ($install_targets)"
         $"cargo zigbuild --locked --profile ($build.profile) ($build_targets)"
         ...$copies
     ] | str join (char newline)
 }
 
 
-def project-cache-prefix []: nothing -> string {
-    let remote = (^git remote get-url origin)
-    let name = $remote | str trim | path basename | str replace --regex '\.git$' ''
-    $"($name)-release"
-}
-
-
 def run-build [build: record]: nothing -> nothing {
     log info $"building ($build.name) for ($build.targets | length) targets with profile ($build.profile)"
-    let cache_prefix = project-cache-prefix
+    let cache_prefix = $"($build.name)-release"
     let image_key = $BUILD_IMAGE | hash sha256 | str substring 0..11
     let target_volume = $"($cache_prefix)-target-($build.toolchain)-($image_key)"
     let uid = (^id --user | str trim)

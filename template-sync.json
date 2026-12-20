@@ -4,6 +4,6 @@
     "src/commands/version.rs",
     "src/utils/output.rs"
   ],
-  "revision": "8ec5360ee4de0c1cdcbc15f60976527b15ff107c",
+  "revision": "78d13a8507f55e53483ea75bc8dbf01415fc7572",
   "template": "jruz/template-rs"
 }
