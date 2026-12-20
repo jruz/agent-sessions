@@ -6,7 +6,7 @@ def main []: nothing -> nothing {
         return
     }
 
-    let cache = ($env.HOME | path join .cache woodpecker $env.CI_REPO_ID cargo-target)
+    let cache = ($env.HOME | path join .cache woodpecker $env.CI_REPO cargo-target)
     mkdir $cache target/docker
     $env.SANDBOX_CARGO_TARGET = $cache
     ^flock $cache just check test
