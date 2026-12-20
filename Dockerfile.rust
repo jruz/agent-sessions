@@ -3,7 +3,7 @@ ARG RUST_VERSION
 FROM rust:${RUST_VERSION}-slim-trixie
 
 ARG TARGETARCH
-ARG CARGO_BINSTALL_VERSION=1.29.0
+ARG CARGO_BINSTALL_VERSION=1.30.0
 
 SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
 
