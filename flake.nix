@@ -88,6 +88,7 @@
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             fd
+            flock
             gh
             git
             just

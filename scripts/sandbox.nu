@@ -178,6 +178,13 @@ def cache-dirs [runtime: string]: nothing -> list<path> {
     }
 }
 
+def cargo-target-mount []: nothing -> list<string> {
+    if 'SANDBOX_CARGO_TARGET' not-in $env {
+        return []
+    }
+    [--mount $"type=bind,src=($env.SANDBOX_CARGO_TARGET),dst=/app/target/docker"]
+}
+
 def runtime-env [runtime: string]: nothing -> list<string> {
     match $runtime {
         bun => []
@@ -188,6 +195,7 @@ def runtime-env [runtime: string]: nothing -> list<string> {
         rust => [
             --env $"CARGO_HOME=(cargo-home)"
             --env CARGO_TARGET_DIR=/app/target/docker
+            ...(cargo-target-mount)
         ]
     }
 }

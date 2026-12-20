@@ -7,7 +7,7 @@ def run-checker [root: path]: nothing -> record<exit_code: int, stdout: string, 
 }
 
 def check-fixture [files: list<record<path: string, content: string>>]: nothing -> record<exit_code: int, stdout: string, stderr: string> {
-    let root = (mktemp --directory)
+    let root = (mktemp --directory | path expand)
     mkdir ($root | path join src)
     for file in $files {
         let destination = ($root | path join src $file.path)
