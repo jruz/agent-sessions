@@ -303,9 +303,5 @@ fn emits_diagnostics_separately_and_keeps_valid_events() {
     assert!(warnings.contains(".claude/projects"));
     assert!(warnings.contains("invalid JSON record"));
     assert!(!warnings.contains("fixture-private-diagnostic"));
-    let evidence_diagnostics = warnings.to_lowercase();
-    assert!(evidence_diagnostics.contains("ambig"));
-    assert!(
-        evidence_diagnostics.contains("conflict") || evidence_diagnostics.contains("contradict")
-    );
+    assert!(!warnings.contains("ambiguous tool call or contradictory status"));
 }

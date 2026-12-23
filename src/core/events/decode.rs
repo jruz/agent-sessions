@@ -20,7 +20,6 @@ enum Error {
 
 #[derive(Default)]
 struct Records {
-    ambiguous: std::collections::BTreeSet<String>,
     calls: HashSet<String>,
     events: Vec<(Option<String>, Event)>,
     evidence: HashMap<String, Status>,
@@ -77,12 +76,7 @@ pub async fn read_verified(
     Ok(decoded)
 }
 
-fn finish(records: Records, mut issues: Vec<String>) -> (Vec<Event>, Vec<String>) {
-    for id in &records.ambiguous {
-        let id = id.escape_debug();
-        let diagnostic = format!("ambiguous tool call or contradictory status: {id}");
-        issues.push(diagnostic);
-    }
+fn finish(records: Records, issues: Vec<String>) -> (Vec<Event>, Vec<String>) {
     let events = records
         .events
         .into_iter()
@@ -91,9 +85,7 @@ fn finish(records: Records, mut issues: Vec<String>) -> (Vec<Event>, Vec<String>
                 && !records.repeated.contains(&id)
             {
                 *output = records.outputs.get(&id).map(|parts| parts.join("\n"));
-                if !records.ambiguous.contains(&id)
-                    && let Some(recorded) = records.evidence.get(&id)
-                {
+                if let Some(recorded) = records.evidence.get(&id) {
                     *status = *recorded;
                 }
             }
@@ -105,12 +97,15 @@ fn finish(records: Records, mut issues: Vec<String>) -> (Vec<Event>, Vec<String>
 
 fn evidence(records: &mut Records, id: &str, status: Status) {
     let key = id.to_string();
-    if let Some(previous) = records.evidence.insert(key, status)
-        && previous != status
-    {
-        let ambiguous = id.to_string();
-        records.ambiguous.insert(ambiguous);
-    }
+    records
+        .evidence
+        .entry(key)
+        .and_modify(|previous| {
+            if *previous != status {
+                *previous = Status::Unknown;
+            }
+        })
+        .or_insert(status);
 }
 
 fn record(
@@ -214,8 +209,6 @@ fn call(
     };
     let key = id.to_string();
     if !records.calls.insert(key) {
-        let ambiguous = id.to_string();
-        records.ambiguous.insert(ambiguous);
         let repeated = id.to_string();
         records.repeated.insert(repeated);
     }
