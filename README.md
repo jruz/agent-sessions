@@ -9,6 +9,14 @@ agent-sessions helps you revisit locally saved Pi, Claude Code, and Codex sessio
 ## Install
 
 - Download a binary from [GitHub Releases](https://github.com/jruz/agent-sessions/releases) and place it on your `PATH`.
+- Install with Homebrew on macOS or Linux:
+
+  ```sh
+  brew tap jruz/tap
+  brew trust --cask jruz/tap/agent-sessions
+  brew install --cask jruz/tap/agent-sessions
+  ```
+
 - Install with Nix:
 
   ```sh

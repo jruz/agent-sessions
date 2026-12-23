@@ -13,3 +13,18 @@ steps:
       - nix develop --no-update-lock-file --command git config --local user.name 'Woodpecker Bot'
       - nix develop --no-update-lock-file --command git config --local user.email 'bot@jruz.io'
       - nix develop --no-update-lock-file --command just release publish "$RELEASE_VERSION"
+
+  - name: HOMEBREW
+    image: bash
+    depends_on:
+      - PUBLISH
+    environment:
+      GITHUB_TOKEN:
+        from_secret: GITHUB_TOKEN
+    commands:
+      - nix develop --no-update-lock-file --command git clone --branch main --depth 1 https://github.com/jruz/homebrew-tap.git tmp/homebrew-tap
+      - cd tmp/homebrew-tap
+      - nix develop --no-update-lock-file --command gh auth setup-git --hostname github.com
+      - nix develop --no-update-lock-file --command git config --local user.name 'Woodpecker Bot'
+      - nix develop --no-update-lock-file --command git config --local user.email 'bot@jruz.io'
+      - nix develop --no-update-lock-file --command just cask-publish agent-sessions "$CI_REPO" "$RELEASE_VERSION"

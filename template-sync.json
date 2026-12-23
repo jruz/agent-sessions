@@ -1,5 +1,6 @@
 {
   "review": [
+    ".woodpecker/release.yml",
     "woodpecker-settings.yaml",
     "src/commands/version.rs",
     "src/utils/output.rs"
