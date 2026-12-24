@@ -51,7 +51,7 @@ pub async fn read(
     color: bool,
 ) -> Result<String, Error> {
     let source = resolve(agent, id, issues).await?;
-    read_selected(source.agent, id, &source.path, issues, color).await
+    read_selected(&source, id, issues, color).await
 }
 
 #[tracing::instrument(skip_all)]
@@ -90,15 +90,14 @@ pub async fn resolve(
 }
 
 async fn read_selected(
-    agent: Agent,
+    source: &sessions::Source,
     id: &Id,
-    path: &path::Path,
     issues: &mut Vec<String>,
     color: bool,
 ) -> Result<String, Error> {
     let mut entries = Vec::new();
-    read_records(agent, id, path, issues, |value, _, _, _| {
-        if let Some(message) = messages::decode(agent, value) {
+    read_records(source, id, issues, |value, _, _, _| {
+        if let Some(message) = messages::decode(source.agent, value) {
             let entry = messages::render(&message, color);
             entries.push(entry);
         }
@@ -110,9 +109,8 @@ async fn read_selected(
 
 #[tracing::instrument(skip_all)]
 pub async fn read_records<F>(
-    agent: Agent,
+    source: &sessions::Source,
     id: &Id,
-    path: &path::Path,
     issues: &mut Vec<String>,
     mut record: F,
 ) -> Result<(), Error>
@@ -121,17 +119,22 @@ where
 {
     let mut confirmed = false;
     let mut mismatch = false;
-    let read_issues = jsonl::read_with_bytes(path, |value, line, bytes, diagnostics| {
-        match recorded_id(agent, value) {
-            Ok(Some(recorded)) if recorded.eq_ignore_ascii_case(&id.0) => confirmed = true,
-            Ok(None) => (),
-            Ok(Some(_)) | Err(_) => mismatch = true,
-        }
-        if messages::decode(agent, value).is_some() {
-            mismatch |= !confirmed;
-        }
-        record(value, line, bytes, diagnostics);
-    })
+    let agent = source.agent;
+    let read_issues = jsonl::read_with_bytes(
+        source,
+        jsonl::Mode::Strict,
+        |value, line, bytes, diagnostics| {
+            match recorded_id(agent, value) {
+                Ok(Some(recorded)) if recorded.eq_ignore_ascii_case(&id.0) => confirmed = true,
+                Ok(None) => (),
+                Ok(Some(_)) | Err(_) => mismatch = true,
+            }
+            if messages::decode(agent, value).is_some() {
+                mismatch |= !confirmed;
+            }
+            record(value, line, bytes, diagnostics);
+        },
+    )
     .await;
     if !read_issues.is_empty() {
         issues.extend(read_issues);

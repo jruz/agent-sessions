@@ -34,11 +34,23 @@ struct Records {
 }
 
 #[tracing::instrument(skip_all)]
-pub async fn read(agent: sessions::Agent, file: &path::Path, command: Option<&str>) -> Transcript {
+pub async fn read(source: &sessions::Source, command: Option<&str>) -> Transcript {
     let mut records = Records::default();
-    let issues = jsonl::read_with_bytes(file, |value, line, bytes, issues| {
-        record(agent, value, bytes, line, command, &mut records, issues);
-    })
+    let issues = jsonl::read_with_bytes(
+        source,
+        jsonl::Mode::Recover,
+        |value, line, bytes, issues| {
+            record(
+                source.agent,
+                value,
+                bytes,
+                line,
+                command,
+                &mut records,
+                issues,
+            );
+        },
+    )
     .await;
     let attempts = records
         .attempts
@@ -86,7 +98,8 @@ fn record(
                     Ok(Some(source)) => source,
                     Ok(None) => continue,
                     Err(error) => {
-                        issues.push(format!("line {line}: {error}"));
+                        let message = error.to_string();
+                        issues.push(message);
                         continue;
                     }
                 };
@@ -115,7 +128,10 @@ fn record(
                             }
                         }
                     }
-                    Err(error) => issues.push(format!("line {line}: {error}")),
+                    Err(error) => {
+                        let message = error.to_string();
+                        issues.push(message);
+                    }
                 }
             }
             Event::Evidence { id, outcome } => {

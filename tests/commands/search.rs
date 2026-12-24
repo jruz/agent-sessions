@@ -282,7 +282,7 @@ fn rejects_invalid_filters_and_reversed_time_ranges() {
 }
 
 #[test]
-fn emits_diagnostics_separately_and_keeps_valid_events() {
+fn logs_invalid_records_and_keeps_valid_events() {
     let directory = tempfile::tempdir().expect("synthetic HOME");
     let home = directory.path();
     fixtures::fixture(
@@ -301,7 +301,8 @@ fn emits_diagnostics_separately_and_keeps_valid_events() {
     assert_ne!(rows.len(), 0);
     let warnings = binary::stderr(&output);
     assert!(warnings.contains(".claude/projects"));
-    assert!(warnings.contains("invalid JSON record"));
+    assert!(!warnings.contains("invalid JSON record"));
+    fixtures::assert_invalid_record_logged(home, "fixture-private-diagnostic");
     assert!(!warnings.contains("fixture-private-diagnostic"));
     assert!(!warnings.contains("ambiguous tool call or contradictory status"));
 }

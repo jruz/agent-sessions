@@ -1,6 +1,5 @@
 use std::{env, io, path};
 
-use sha2::Digest as _;
 use tokio::task;
 
 use crate::core::audit::{transcript, view};
@@ -117,14 +116,14 @@ pub async fn run(query: &Query) -> Result<Report, Error> {
                 Query::Show { .. } => None,
             };
             task::JoinSet::spawn(&mut tasks, async move {
-                let session = session_id(&source);
                 let command = command.as_deref();
-                let transcript = transcript::read(source.agent, &source.path, command).await;
-                (source, session, transcript)
+                let transcript = transcript::read(&source, command).await;
+                (source, transcript)
             });
         }
         match tasks.join_next().await {
-            Some(Ok((source, session, transcript))) => {
+            Some(Ok((source, transcript))) => {
+                let session = source.reference;
                 let agent = sessions::label(source.agent);
                 let diagnostics = transcript
                     .issues
@@ -167,17 +166,6 @@ pub fn require_match(query: &Query, report: &Report) -> Result<(), Error> {
     Ok(())
 }
 
-pub(in crate::core) fn session_id(source: &sessions::Source) -> String {
-    let mut hash = sha2::Sha256::new();
-    let agent = sessions::label(source.agent);
-    let relative = source.relative.as_os_str().as_encoded_bytes();
-    hash.update(agent);
-    hash.update([0]);
-    hash.update(relative);
-    let digest = hash.finalize();
-    hex::encode(digest)
-}
-
 async fn discover(
     home: &path::Path,
     selected: Option<&str>,
@@ -192,7 +180,7 @@ async fn discover(
         let sources = sessions::discover(home, agent, issues).await;
         let matches = sources
             .into_iter()
-            .filter(|source| selected.is_none_or(|session| session == session_id(source)));
+            .filter(|source| selected.is_none_or(|session| session == source.reference));
         files.extend(matches);
     }
     files

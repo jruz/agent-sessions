@@ -1,6 +1,8 @@
 use std::collections::VecDeque;
 use std::{env, io, path};
 
+use sha2::Digest as _;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, clap::ValueEnum)]
 pub enum Agent {
     Claude,
@@ -17,7 +19,18 @@ pub enum Error {
 pub struct Source {
     pub agent: Agent,
     pub path: path::PathBuf,
-    pub relative: path::PathBuf,
+    pub reference: String,
+}
+
+fn reference(agent: Agent, relative: &path::Path) -> String {
+    let mut hash = sha2::Sha256::new();
+    let agent = label(agent);
+    let relative = relative.as_os_str().as_encoded_bytes();
+    hash.update(agent);
+    hash.update([0]);
+    hash.update(relative);
+    let digest = hash.finalize();
+    hex::encode(digest)
 }
 
 pub fn label(agent: Agent) -> &'static str {
@@ -100,7 +113,7 @@ async fn add_entry(
                 Ok(metadata) if metadata.is_file() => files.push(Source {
                     agent,
                     path,
-                    relative,
+                    reference: reference(agent, &relative),
                 }),
                 Ok(_) => (),
                 Err(error) => {

@@ -1,6 +1,11 @@
-use std::path;
-
 use tokio::io::AsyncBufReadExt as _;
+
+use crate::core::{diagnostics, sessions};
+
+pub enum Mode {
+    Recover,
+    Strict,
+}
 
 #[derive(Debug, thiserror::Error)]
 enum Error {
@@ -15,10 +20,15 @@ pub fn text<'value>(value: &'value serde_json::Value, key: &str) -> Option<&'val
 }
 
 #[tracing::instrument(skip_all)]
-pub(in crate::core) async fn read_with_bytes<F>(path: &path::Path, mut callback: F) -> Vec<String>
+pub(in crate::core) async fn read_with_bytes<F>(
+    source: &sessions::Source,
+    mode: Mode,
+    mut callback: F,
+) -> Vec<String>
 where
     F: FnMut(&serde_json::Value, usize, &[u8], &mut Vec<String>),
 {
+    let path = &source.path;
     let file = match tokio::fs::File::open(path).await {
         Ok(file) => file,
         Err(error) => {
@@ -27,6 +37,7 @@ where
         }
     };
     let mut issues = Vec::new();
+    let mut failures = Vec::new();
     let mut reader = tokio::io::BufReader::new(file);
     let mut bytes = Vec::new();
     let mut line = 0;
@@ -39,10 +50,31 @@ where
                 if bytes.last() == Some(&b'\n') {
                     bytes.pop();
                 }
-                if !bytes.iter().all(u8::is_ascii_whitespace) {
-                    match parse(&bytes) {
-                        Ok(value) => callback(&value, line, &bytes, &mut issues),
-                        Err(error) => issues.push(format!("line {line}: {error}")),
+                if bytes.iter().all(u8::is_ascii_whitespace) {
+                    continue;
+                }
+                match parse(&bytes) {
+                    Ok(value) => {
+                        let mut messages = Vec::new();
+                        callback(&value, line, &bytes, &mut messages);
+                        let records = messages.into_iter().map(|message| diagnostics::Record {
+                            line,
+                            message,
+                            parser: None,
+                        });
+                        failures.extend(records);
+                    }
+                    Err(error) => {
+                        let message = error.to_string();
+                        let parser = match error {
+                            Error::Json(error) => Some(error),
+                            Error::Envelope => None,
+                        };
+                        failures.push(diagnostics::Record {
+                            line,
+                            message,
+                            parser,
+                        });
                     }
                 }
             }
@@ -52,6 +84,18 @@ where
             }
         }
     }
+    if failures.is_empty() {
+        return issues;
+    }
+    match diagnostics::append(source, &failures).await {
+        Ok(()) if matches!(mode, Mode::Recover) => return issues,
+        Ok(()) => (),
+        Err(error) => issues.push(format!("cannot write error log: {error}")),
+    }
+    let warnings = failures
+        .into_iter()
+        .map(|record| format!("line {}: {}", record.line, record.message));
+    issues.extend(warnings);
     issues
 }
 

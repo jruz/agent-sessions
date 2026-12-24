@@ -26,10 +26,40 @@ pub fn fixture(home: &path::Path, files: &[(&str, &str)]) {
     }
 }
 
+pub fn assert_invalid_record_logged(home: &path::Path, private: &str) {
+    let path = home.join(".local/state/agent-sessions/errors.jsonl");
+    let log = fs::read_to_string(path).expect("error log");
+    assert!(!log.contains(private));
+    let entry: serde_json::Value = serde_json::from_str(&log).expect("one logged error");
+    assert_eq!(entry.get("agent").expect("agent"), "pi");
+    let line = entry.get("line").and_then(serde_json::Value::as_u64);
+    assert_eq!(line, Some(1));
+    assert_eq!(
+        entry.get("message").expect("message"),
+        "invalid JSON record"
+    );
+    let session = entry
+        .get("session")
+        .and_then(serde_json::Value::as_str)
+        .expect("session");
+    assert_eq!(session.len(), 64);
+    let column = entry
+        .get("column")
+        .and_then(serde_json::Value::as_u64)
+        .expect("column");
+    assert!(column > 0);
+    let cause = entry
+        .get("cause")
+        .and_then(serde_json::Value::as_str)
+        .expect("parser reason");
+    assert_ne!(cause, "");
+}
+
 pub fn run(home: &path::Path, args: &[&str]) -> process::Output {
     process::Command::new(env!("CARGO_BIN_EXE_agent-sessions"))
         .current_dir(home)
         .env("HOME", home)
+        .env_remove("XDG_STATE_HOME")
         .args(args)
         .output()
         .expect("run CLI on synthetic HOME")

@@ -14,6 +14,12 @@ fix:
     just oxfmt::fmt-fix
     just rust::fix
 
+logs-read:
+    nu scripts/logs.nu read
+
+logs-clear:
+    nu scripts/logs.nu clear
+
 setup:
     direnv allow
     just git::hooks-setup

@@ -1,5 +1,7 @@
 use crate::utils::binary::{stderr, stdout};
-use crate::utils::fixtures::{ALPHA, BETA, DELTA, GAMMA, fixture, run};
+use crate::utils::fixtures::{
+    ALPHA, BETA, DELTA, GAMMA, assert_invalid_record_logged, fixture, run,
+};
 
 #[test]
 fn finds_requests_across_projects_with_transcript_local_outcomes() {
@@ -196,7 +198,7 @@ fn reads_large_records_and_continues_at_the_next_line() {
 }
 
 #[test]
-fn reports_bad_paths_and_records_without_losing_matches() {
+fn reports_bad_paths_and_logs_bad_records_without_losing_matches() {
     let directory = tempfile::tempdir().expect("synthetic HOME");
     let home = directory.path();
     fixture(
@@ -216,7 +218,8 @@ fn reports_bad_paths_and_records_without_losing_matches() {
     assert!(rows.contains("\terror\t"));
     let warnings = stderr(&output);
     assert!(warnings.contains(".claude/projects"));
-    assert!(warnings.contains("line 1: invalid JSON record"));
+    assert!(!warnings.contains("invalid JSON record"));
+    assert_invalid_record_logged(home, "fixture-output-secret");
     assert!(!warnings.contains("fixture-output-secret"));
     assert!(!warnings.contains(".codex"));
 }

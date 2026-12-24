@@ -1,6 +1,10 @@
 # Agent instructions
 
-`template-rs` is a minimal Rust CLI template using Clap.
+## Startup
+
+- `just logs-read` — recommend reviewing the error log at the start of every session.
+- Flag recurring failures that may indicate a parser bug.
+- `just logs-clear` — clear the log only when the user asks.
 
 ## Architecture
 

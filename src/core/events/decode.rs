@@ -29,19 +29,15 @@ struct Records {
 }
 
 #[tracing::instrument(skip_all)]
-pub async fn read(source: &sessions::Source, session: &str) -> (Vec<Event>, Vec<String>) {
+pub async fn read(source: &sessions::Source) -> (Vec<Event>, Vec<String>) {
     let mut records = Records::default();
-    let issues = jsonl::read_with_bytes(&source.path, |value, line, bytes, issues| {
-        record(
-            source.agent,
-            session,
-            value,
-            line,
-            bytes,
-            &mut records,
-            issues,
-        );
-    })
+    let issues = jsonl::read_with_bytes(
+        source,
+        jsonl::Mode::Recover,
+        |value, line, bytes, issues| {
+            record(source, value, line, bytes, &mut records, issues);
+        },
+    )
     .await;
     finish(records, issues)
 }
@@ -49,26 +45,16 @@ pub async fn read(source: &sessions::Source, session: &str) -> (Vec<Event>, Vec<
 #[tracing::instrument(skip_all)]
 pub async fn read_verified(
     source: &sessions::Source,
-    reference: &str,
     id: &session::Id,
 ) -> Result<(Vec<Event>, Vec<String>), session::Error> {
     let mut records = Records::default();
     let mut issues = Vec::new();
     session::read_records(
-        source.agent,
+        source,
         id,
-        &source.path,
         &mut issues,
         |value, line, bytes, diagnostics| {
-            record(
-                source.agent,
-                reference,
-                value,
-                line,
-                bytes,
-                &mut records,
-                diagnostics,
-            );
+            record(source, value, line, bytes, &mut records, diagnostics);
         },
     )
     .await?;
@@ -109,14 +95,15 @@ fn evidence(records: &mut Records, id: &str, status: Status) {
 }
 
 fn record(
-    agent: sessions::Agent,
-    session: &str,
+    source: &sessions::Source,
     value: &Value,
     line: usize,
     bytes: &[u8],
     records: &mut Records,
     issues: &mut Vec<String>,
 ) {
+    let agent = source.agent;
+    let session = &source.reference;
     if let Some(project) = provider::project(agent, value) {
         let project = crate::utils::output::normalize_path(project);
         records.project = Some(project);
@@ -152,7 +139,7 @@ fn record(
     for (index, (id, content)) in contents.into_iter().enumerate() {
         let event = Event {
             reference: format!("event:{session}:{line}:{index}:{fingerprint}"),
-            session: session.to_string(),
+            session: session.clone(),
             agent,
             project: records.project.clone(),
             time: jsonl::text(value, "timestamp").map(str::to_string),

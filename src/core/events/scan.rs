@@ -1,4 +1,3 @@
-use crate::core::audit::scan;
 use crate::core::conversation::session;
 use crate::core::events::{decode, model};
 use crate::core::sessions;
@@ -79,7 +78,7 @@ async fn read_events(
         let discovered = sessions::discover(&home, provider, &mut issues).await;
         let matches = discovered
             .into_iter()
-            .filter(|source| selected.is_none_or(|session| scan::session_id(source) == session));
+            .filter(|source| selected.is_none_or(|session| source.reference == session));
         sources.extend(matches);
     }
     sources.sort_by(|left, right| left.path.cmp(&right.path));
@@ -101,9 +100,8 @@ async fn read_events(
             let order = index;
             index += 1;
             tokio::task::JoinSet::spawn(&mut tasks, async move {
-                let session = scan::session_id(&source);
-                let (events, diagnostics) = decode::read(&source, &session).await;
-                (order, session, events, diagnostics)
+                let (events, diagnostics) = decode::read(&source).await;
+                (order, source.reference, events, diagnostics)
             });
         }
         let Some(result) = tasks.join_next().await else {
@@ -144,9 +142,8 @@ pub async fn read_session(
     let id = session::parse_id(selected)?;
     let mut issues = Vec::new();
     let source = session::resolve(agent, &id, &mut issues).await?;
-    let reference = scan::session_id(&source);
-    let (events, diagnostics) = decode::read_verified(&source, &reference, &id).await?;
-    Ok((events, diagnostics))
+    let verified = decode::read_verified(&source, &id).await?;
+    Ok(verified)
 }
 
 pub fn context(
