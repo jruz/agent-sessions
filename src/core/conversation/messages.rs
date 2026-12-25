@@ -17,6 +17,7 @@ pub struct Message<'record> {
 pub fn decode(agent: Agent, record: &Value) -> Option<Message<'_>> {
     let message = match agent {
         Agent::Pi => pi(record),
+        Agent::Pank => pank(record),
         Agent::Claude => claude(record),
         Agent::Codex => codex(record),
     }?;
@@ -50,6 +51,22 @@ pub fn render(message: &Message<'_>, color: bool) -> String {
         }
     }
     format!("{speaker}\n{visible}\n")
+}
+
+fn pank(record: &Value) -> Option<Message<'_>> {
+    if text(record, "type") != Some("message") {
+        return None;
+    }
+    let record = record.get("provider")?;
+    let role = text(record, "role")?;
+    let role = speaker(role)?;
+    let body = record.get("content")?;
+    let kind = match role {
+        Role::User => "input_text",
+        Role::Assistant => "output_text",
+    };
+    let parts = content(body, kind);
+    Some(Message { parts, role })
 }
 
 fn pi(record: &Value) -> Option<Message<'_>> {

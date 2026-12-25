@@ -176,6 +176,7 @@ async fn discover(
         sessions::Agent::Pi,
         sessions::Agent::Claude,
         sessions::Agent::Codex,
+        sessions::Agent::Pank,
     ] {
         let sources = sessions::discover(home, agent, issues).await;
         let matches = sources

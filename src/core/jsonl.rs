@@ -1,6 +1,6 @@
 use tokio::io::AsyncBufReadExt as _;
 
-use crate::core::{diagnostics, sessions};
+use crate::core::{diagnostics, pank, sessions};
 
 pub enum Mode {
     Recover,
@@ -28,6 +28,9 @@ pub(in crate::core) async fn read_with_bytes<F>(
 where
     F: FnMut(&serde_json::Value, usize, &[u8], &mut Vec<String>),
 {
+    if source.agent == sessions::Agent::Pank {
+        return read_pank(source, mode, callback).await;
+    }
     let path = &source.path;
     let file = match tokio::fs::File::open(path).await {
         Ok(file) => file,
@@ -55,14 +58,7 @@ where
                 }
                 match parse(&bytes) {
                     Ok(value) => {
-                        let mut messages = Vec::new();
-                        callback(&value, line, &bytes, &mut messages);
-                        let records = messages.into_iter().map(|message| diagnostics::Record {
-                            line,
-                            message,
-                            parser: None,
-                        });
-                        failures.extend(records);
+                        emit(&value, line, &bytes, &mut callback, &mut failures);
                     }
                     Err(error) => {
                         let message = error.to_string();
@@ -84,6 +80,61 @@ where
             }
         }
     }
+    drop(reader);
+    report(source, mode, failures, issues).await
+}
+
+async fn read_pank<F>(source: &sessions::Source, mode: Mode, mut callback: F) -> Vec<String>
+where
+    F: FnMut(&serde_json::Value, usize, &[u8], &mut Vec<String>),
+{
+    let path = &source.path;
+    let bytes = match tokio::fs::read(path).await {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            let name = crate::utils::output::path_text(path);
+            return vec![format!("cannot read {name}: {}", error.kind())];
+        }
+    };
+    let mut failures = Vec::new();
+    let mut visit = |value: &serde_json::Value, line, raw: &[u8]| {
+        emit(value, line, raw, &mut callback, &mut failures);
+    };
+    let errors = if path.extension().is_some_and(|ext| ext == "jsonl") {
+        pank::journal::read(path, &bytes, &mut visit)
+    } else {
+        pank::legacy::read(path, &bytes, &mut visit)
+    };
+    failures.extend(errors);
+    let issues = Vec::new();
+    report(source, mode, failures, issues).await
+}
+
+fn emit<F>(
+    value: &serde_json::Value,
+    line: usize,
+    bytes: &[u8],
+    callback: &mut F,
+    failures: &mut Vec<diagnostics::Record>,
+) where
+    F: FnMut(&serde_json::Value, usize, &[u8], &mut Vec<String>),
+{
+    let mut messages = Vec::new();
+    callback(value, line, bytes, &mut messages);
+    let records = messages.into_iter().map(|message| diagnostics::Record {
+        line,
+        message,
+        parser: None,
+    });
+    failures.extend(records);
+}
+
+async fn report(
+    source: &sessions::Source,
+    mode: Mode,
+    failures: Vec<diagnostics::Record>,
+    mut issues: Vec<String>,
+) -> Vec<String> {
     if failures.is_empty() {
         return issues;
     }

@@ -7,6 +7,7 @@ use sha2::Digest as _;
 pub enum Agent {
     Claude,
     Codex,
+    Pank,
     Pi,
 }
 
@@ -36,16 +37,24 @@ fn reference(agent: Agent, relative: &path::Path) -> String {
 pub fn label(agent: Agent) -> &'static str {
     match agent {
         Agent::Pi => "pi",
+        Agent::Pank => "pank",
         Agent::Claude => "claude",
         Agent::Codex => "codex",
     }
 }
 
-fn root(agent: Agent) -> &'static str {
+fn root(home: &path::Path, agent: Agent) -> path::PathBuf {
     match agent {
-        Agent::Pi => ".pi/agent/sessions",
-        Agent::Claude => ".claude/projects",
-        Agent::Codex => ".codex/sessions",
+        Agent::Pank => {
+            let config = match env::var_os("PANK_CONFIG_DIR").filter(|dir| !dir.is_empty()) {
+                Some(config) => path::PathBuf::from(config),
+                None => home.join(".config/pank"),
+            };
+            config.join("sessions")
+        }
+        Agent::Pi => home.join(".pi/agent/sessions"),
+        Agent::Claude => home.join(".claude/projects"),
+        Agent::Codex => home.join(".codex/sessions"),
     }
 }
 
@@ -59,8 +68,7 @@ pub fn home() -> Result<path::PathBuf, Error> {
 #[tracing::instrument(skip_all)]
 pub async fn discover(home: &path::Path, agent: Agent, issues: &mut Vec<String>) -> Vec<Source> {
     let mut files = Vec::new();
-    let provider_root = root(agent);
-    let root = home.join(provider_root);
+    let root = root(home, agent);
     let initial = path::PathBuf::new();
     let mut pending = VecDeque::from([initial]);
     while let Some(relative) = pending.pop_front() {
@@ -104,9 +112,22 @@ async fn add_entry(
 ) {
     let name = entry.file_name();
     let relative = directory.join(name);
-    let extension = std::ffi::OsStr::new("jsonl");
+    let journal = directory
+        .as_os_str()
+        .as_encoded_bytes()
+        .starts_with(b"project-");
+    let extension = if agent == Agent::Pank && !journal {
+        "json"
+    } else {
+        "jsonl"
+    };
+    let extension = std::ffi::OsStr::new(extension);
     match entry.file_type().await {
-        Ok(kind) if kind.is_dir() => pending.push_back(relative),
+        Ok(kind) if kind.is_dir() => {
+            if agent != Agent::Pank || directory.as_os_str().is_empty() {
+                pending.push_back(relative);
+            }
+        }
         Ok(kind) if !kind.is_symlink() && relative.extension() == Some(extension) => {
             let path = entry.path();
             match entry.metadata().await {

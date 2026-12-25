@@ -1,6 +1,6 @@
 ---
 name: agent-sessions
-description: Search and read local Pi, Claude Code, or Codex sessions. Use to recall conversations, inspect tool calls, or investigate recorded failures.
+description: Search and read local Pi, Claude Code, Codex, or Pank sessions. Use to recall conversations, inspect tool calls, or investigate recorded failures.
 ---
 
 # Search and read saved sessions
@@ -24,6 +24,11 @@ agent-sessions read 'SESSION_REF' --include-tools --jsonl
 ```
 
 Read a known session UUID with `agent-sessions read UUID --jsonl`.
+Read older numeric Pank IDs with `agent-sessions read ID --agent pank --jsonl`.
+
+Pank JSONL journals use UUIDs and show the active branch at the last saved checkpoint.
+Both formats use `~/.config/pank/sessions` or `$PANK_CONFIG_DIR/sessions`.
+
 Omit `--agent` normally.
 If the CLI reports ambiguity, ask which agent and retry with `--agent AGENT`.
 

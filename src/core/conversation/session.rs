@@ -20,7 +20,7 @@ pub enum Error {
     Home(#[from] sessions::Error),
     #[error("the selected transcript does not confirm the requested session ID")]
     Identity,
-    #[error("expected a session UUID (8-4-4-4-12 hexadecimal digits)")]
+    #[error("expected a session UUID (8-4-4-4-12 hexadecimal digits) or numeric Pank ID")]
     InvalidId,
     #[error("session not found")]
     NotFound,
@@ -29,18 +29,26 @@ pub enum Error {
 }
 
 pub fn parse_id(raw: &str) -> Result<Id, Error> {
-    let groups = [8, 4, 4, 4, 12];
-    let parts = raw.split('-');
-    if parts.clone().count() != groups.len()
-        || !parts.zip(groups).all(|(part, size)| {
-            part.len() == size && part.bytes().all(|byte| byte.is_ascii_hexdigit())
-        })
-    {
+    if !raw.is_empty() && raw.bytes().all(|byte| byte.is_ascii_digit()) {
+        let normalized = raw.to_string();
+        let id = Id(normalized);
+        return Ok(id);
+    }
+    if !is_uuid(raw) {
         return Err(Error::InvalidId);
     }
     let normalized = raw.to_ascii_lowercase();
     let id = Id(normalized);
     Ok(id)
+}
+
+pub(in crate::core) fn is_uuid(raw: &str) -> bool {
+    let groups = [8, 4, 4, 4, 12];
+    let parts = raw.split('-');
+    parts.clone().count() == groups.len()
+        && parts.zip(groups).all(|(part, size)| {
+            part.len() == size && part.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
 }
 
 #[tracing::instrument(skip_all)]
@@ -62,7 +70,7 @@ pub async fn resolve(
 ) -> Result<sessions::Source, Error> {
     let home = sessions::home()?;
     let mut matched = Vec::new();
-    for provider in [Agent::Pi, Agent::Claude, Agent::Codex] {
+    for provider in [Agent::Pi, Agent::Claude, Agent::Codex, Agent::Pank] {
         if agent.is_some_and(|agent| agent != provider) {
             continue;
         }
@@ -151,7 +159,9 @@ where
 fn recorded_id(agent: Agent, record: &serde_json::Value) -> Result<Option<&str>, Error> {
     let kind = jsonl::text(record, "type");
     let id = match (agent, kind) {
-        (Agent::Pi, Some("session")) => jsonl::text(record, "id"),
+        (Agent::Pi, Some("session")) | (Agent::Pank, Some("pank_session")) => {
+            jsonl::text(record, "id")
+        }
         (Agent::Claude, Some("user" | "assistant")) => jsonl::text(record, "sessionId"),
         (Agent::Codex, Some("session_meta")) => {
             let payload = record.get("payload").ok_or(Error::Identity)?;
@@ -170,9 +180,12 @@ fn matches_id(agent: Agent, id: &Id, path: &path::Path) -> bool {
     let Some(prefix) = stem.strip_suffix(&id.0) else {
         return false;
     };
+    if agent != Agent::Pank && !id.0.contains('-') {
+        return false;
+    }
     match agent {
         Agent::Pi => prefix.is_empty() || prefix.ends_with('_'),
-        Agent::Claude => prefix.is_empty(),
+        Agent::Claude | Agent::Pank => prefix.is_empty(),
         Agent::Codex => prefix.starts_with("rollout-") && prefix.ends_with('-'),
     }
 }

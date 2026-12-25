@@ -233,7 +233,8 @@ fn command(
             Some("exec_command" | "functions.exec_command"),
             "arguments",
         ) => Some("cmd"),
-        (sessions::Agent::Pi, _, Some("bash"), _)
+        (sessions::Agent::Pank, _, Some("shell"), _)
+        | (sessions::Agent::Pi, _, Some("bash"), _)
         | (sessions::Agent::Claude, _, Some("Bash"), _)
         | (
             sessions::Agent::Codex,
@@ -293,6 +294,19 @@ fn tools(
     issues: &mut Vec<String>,
 ) {
     match agent {
+        sessions::Agent::Pank => match jsonl::text(value, "type") {
+            Some("tool_call") => call(
+                value,
+                "callId",
+                "arguments",
+                records,
+                contents,
+                issues,
+                agent,
+            ),
+            Some("tool_result") => result(value, "callId", "content", records),
+            _ => (),
+        },
         sessions::Agent::Pi => {
             if jsonl::text(value, "type") != Some("message") {
                 return;

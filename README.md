@@ -1,6 +1,6 @@
 # agent-sessions
 
-agent-sessions helps you revisit locally saved Pi, Claude Code, and Codex sessions:
+agent-sessions helps you revisit locally saved Pi, Claude Code, Codex, and Pank sessions:
 
 - Read past conversations to resume work with context.
 - Search conversations and tool calls across projects.
@@ -55,11 +55,16 @@ agent-sessions read 'SESSION_REF'
 agent-sessions read 'SESSION_REF' --include-tools
 ```
 
-Read a known session UUID:
+Read a known session ID:
 
 ```sh
 agent-sessions read SESSION-UUID
+agent-sessions read PANK-NUMERIC-ID --agent pank
 ```
+
+Pank stores sessions in `~/.config/pank/sessions` or `$PANK_CONFIG_DIR/sessions`.
+Use the session UUID for JSONL journals or the original ID for older JSON files.
+Search and read follow the active branch at the last saved checkpoint.
 
 Recorded text may contain sensitive information. Review it before sharing.
 

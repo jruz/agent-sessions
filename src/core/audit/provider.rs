@@ -34,6 +34,7 @@ pub fn project(agent: sessions::Agent, record: &Value) -> Option<&path::Path> {
         (sessions::Agent::Pi, "session") | (sessions::Agent::Claude, "assistant" | "user") => {
             jsonl::text(record, "cwd")
         }
+        (sessions::Agent::Pank, "pank_session") => jsonl::text(record, "project"),
         (sessions::Agent::Codex, "session_meta" | "turn_context") => {
             let payload = record.get("payload")?;
             jsonl::text(payload, "cwd")
@@ -48,10 +49,51 @@ pub fn events(agent: sessions::Agent, record: &Value) -> Vec<Event<'_>> {
     let mut events = Vec::new();
     match agent {
         sessions::Agent::Pi => pi(record, &mut events),
+        sessions::Agent::Pank => pank(record, &mut events),
         sessions::Agent::Claude => claude(record, &mut events),
         sessions::Agent::Codex => codex(record, &mut events),
     }
     events
+}
+
+fn pank<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
+    let Some(id) = jsonl::text(record, "callId") else {
+        return;
+    };
+    match jsonl::text(record, "type") {
+        Some("tool_call") => {
+            let command = if jsonl::text(record, "name") == Some("shell") {
+                pank_command(record)
+            } else {
+                Ok(None)
+            };
+            events.push(Event::Call { id, command });
+        }
+        Some("tool_result") => {
+            let outcome = match jsonl::text(record, "status") {
+                Some("success") => Outcome::Success,
+                Some("error") => Outcome::Error,
+                _ => Outcome::Unknown,
+            };
+            events.push(Event::Evidence { id, outcome });
+        }
+        _ => (),
+    }
+}
+
+fn pank_command(record: &Value) -> Result<Option<String>, Error> {
+    let Some(arguments) = record.get("arguments") else {
+        return Ok(None);
+    };
+    let parsed;
+    let arguments = if let Some(text) = arguments.as_str() {
+        parsed = serde_json::from_str::<Value>(text)?;
+        &parsed
+    } else {
+        arguments
+    };
+    let command = jsonl::text(arguments, "command").map(str::to_string);
+    Ok(command)
 }
 
 fn boolean(value: bool) -> Outcome {

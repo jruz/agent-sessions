@@ -71,6 +71,7 @@ async fn read_events(
         sessions::Agent::Pi,
         sessions::Agent::Claude,
         sessions::Agent::Codex,
+        sessions::Agent::Pank,
     ] {
         if agent.is_some_and(|agent| agent != provider) {
             continue;
@@ -135,9 +136,6 @@ pub async fn read_session(
     if digest(selected) {
         let reference = Some(selected);
         return read_events(agent, reference, true).await;
-    }
-    if selected.len() != 36 {
-        return Err(Error::Session);
     }
     let id = session::parse_id(selected)?;
     let mut issues = Vec::new();
