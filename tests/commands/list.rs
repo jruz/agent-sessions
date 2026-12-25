@@ -1,0 +1,171 @@
+use crate::utils::{binary, events, fixtures};
+
+#[test]
+fn lists_each_conversation_by_last_activity_across_agents_and_time_zones() {
+    let directory = events::home();
+    let home = directory.path();
+    let undated = r#"{"type":"message","message":{"role":"user","content":"Undated request"}}"#;
+    fixtures::fixture(
+        home,
+        &[
+            events::PANK,
+            (".pi/agent/sessions/undated.jsonl", undated),
+            (
+                ".pi/agent/sessions/empty.jsonl",
+                r#"{"type":"session","cwd":"/empty"}"#,
+            ),
+        ],
+    );
+    let output = fixtures::run(home, &["list", "--jsonl"]);
+    assert_eq!(binary::stderr(&output), "");
+    let rows = events::rows(&output);
+    let messages: Vec<_> = rows
+        .iter()
+        .map(|row| events::text(row, "first_message"))
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "Check the build",
+            "Needle user request",
+            "Needle Codex request",
+            "Needle Claude request",
+            "Undated request"
+        ]
+    );
+    let newest = rows.first().expect("latest conversation");
+    assert_eq!(events::text(newest, "agent"), "pank");
+    assert_eq!(events::text(newest, "project"), "/synthetic/pank");
+    assert_eq!(events::text(newest, "time"), "2026-03-02T10:00:06Z");
+    let oldest = rows.last().expect("undated conversation");
+    assert!(oldest.get("time").expect("nullable time").is_null());
+    let plain = fixtures::run(home, &["list", "--limit", "1"]);
+    assert!(plain.status.success());
+    let listing = binary::stdout(&plain);
+    for value in [
+        "2026-03-02",
+        "pank",
+        events::text(newest, "id"),
+        "/synthetic/pank",
+        "Check the build",
+    ] {
+        assert!(listing.contains(value), "missing {value}");
+    }
+    assert!(!listing.contains("Needle"));
+    assert!(!listing.contains("Build failed"));
+}
+
+#[test]
+fn opens_the_same_conversation_from_filtered_short_ids_and_full_references() {
+    let directory = events::home();
+    let home = directory.path();
+    fixtures::fixture(home, &[events::PANK]);
+    let all = fixtures::run(home, &["list", "--jsonl"]);
+    let all = events::rows(&all);
+    for row in &all {
+        let agent = events::text(row, "agent");
+        let project = events::text(row, "project");
+        let filtered = fixtures::run(
+            home,
+            &[
+                "list",
+                "--agent",
+                agent,
+                "--project",
+                project,
+                "--limit",
+                "1",
+                "--jsonl",
+            ],
+        );
+        let rows = events::rows(&filtered);
+        assert_eq!(events::one(&rows), row);
+        let short = events::text(row, "id");
+        let full = events::text(row, "session");
+        assert!(!short.is_empty() && short.len() < full.len());
+        for selector in [short, full] {
+            let read = fixtures::run(home, &["read", selector, "--jsonl"]);
+            let messages = events::jsonl(&read);
+            let first = messages.first().expect("first message");
+            assert_eq!(events::text(first, "session"), full);
+            assert_eq!(
+                events::text(first, "text"),
+                events::text(row, "first_message")
+            );
+        }
+        let other = if agent == "pi" { "pank" } else { "pi" };
+        let denied = fixtures::run(home, &["read", short, "--agent", other]);
+        assert!(!denied.status.success());
+        assert_eq!(binary::stdout(&denied), "");
+    }
+}
+
+#[test]
+fn honors_the_pank_config_directory_and_rejects_mismatched_journals() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    let config = home.join("alternate");
+    let relative = events::PANK
+        .0
+        .strip_prefix(".config/pank/")
+        .expect("Pank session path");
+    let mut list = fixtures::command(home);
+    list.env("PANK_CONFIG_DIR", &config)
+        .args(["list", "--agent", "pank", "--jsonl"]);
+    fixtures::fixture(home, &[events::PANK]);
+    let empty = list.output().expect("no sessions in alternate config");
+    assert!(empty.status.success());
+    assert_eq!(binary::stdout(&empty), "");
+    fixtures::fixture(&config, &[(relative, events::PANK.1)]);
+    let found = list.output().expect("alternate config");
+    let rows = events::rows(&found);
+    assert_eq!(
+        events::text(events::one(&rows), "first_message"),
+        "Check the build"
+    );
+    for (original, replacement) in [
+        ("/synthetic/pank", "/other/project"),
+        (
+            "44444444-4444-4444-8444-444444444444",
+            "55555555-5555-4555-8555-555555555555",
+        ),
+    ] {
+        let invalid = events::PANK.1.replace(original, replacement);
+        fixtures::fixture(&config, &[(relative, &invalid)]);
+        let hidden = list.output().expect("list mismatched journal");
+        assert!(hidden.status.success());
+        assert_eq!(binary::stdout(&hidden), "");
+        assert_eq!(binary::stderr(&hidden), "");
+        let log = home.join(".local/state/agent-sessions/errors.jsonl");
+        let diagnostics = std::fs::read_to_string(log).expect("Pank diagnostic");
+        assert!(diagnostics.contains("pank"));
+        assert!(!diagnostics.contains("Check the build"));
+        assert!(!diagnostics.contains(replacement));
+    }
+}
+
+#[test]
+fn filters_before_limiting_and_resolves_dot_from_the_working_directory() {
+    let directory = events::home();
+    let home = directory.path();
+    let project = home.to_str().expect("temporary project path");
+    let local = events::CLAUDE.1.replace("/synthetic/claude", project);
+    fixtures::fixture(home, &[(events::CLAUDE.0, &local)]);
+    for [flag, value] in [["--project", "."], ["--agent", "claude"]] {
+        let output = fixtures::run(home, &["list", "--jsonl", "--limit", "1", flag, value]);
+        let rows = events::rows(&output);
+        assert_eq!(events::text(events::one(&rows), "project"), project);
+    }
+    let empty = fixtures::run(
+        home,
+        &["list", "--project", ".", "--agent", "pi", "--jsonl"],
+    );
+    assert!(empty.status.success());
+    assert_eq!(binary::stdout(&empty), "");
+    for invalid in ["0", "-1", "two"] {
+        let error = fixtures::run(home, &["list", "--limit", invalid]);
+        assert!(!error.status.success());
+        assert_eq!(binary::stdout(&error), "");
+        assert_ne!(binary::stderr(&error), "");
+    }
+}

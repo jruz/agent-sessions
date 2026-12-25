@@ -12,7 +12,7 @@ pub struct Arguments {
     jsonl: bool,
     #[arg(
         value_name = "SESSION_REF",
-        help = "Session UUID or reference copied from search, or numeric Pank ID"
+        help = "Session UUID or reference copied from search, short ID from list, or numeric Pank ID"
     )]
     session: String,
 }

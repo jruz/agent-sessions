@@ -55,11 +55,18 @@ pub fn assert_invalid_record_logged(home: &path::Path, private: &str) {
     assert_ne!(cause, "");
 }
 
-pub fn run(home: &path::Path, args: &[&str]) -> process::Output {
-    process::Command::new(env!("CARGO_BIN_EXE_agent-sessions"))
+pub fn command(home: &path::Path) -> process::Command {
+    let mut command = process::Command::new(env!("CARGO_BIN_EXE_agent-sessions"));
+    command
         .current_dir(home)
         .env("HOME", home)
-        .env_remove("XDG_STATE_HOME")
+        .env_remove("PANK_CONFIG_DIR")
+        .env_remove("XDG_STATE_HOME");
+    command
+}
+
+pub fn run(home: &path::Path, args: &[&str]) -> process::Output {
+    command(home)
         .args(args)
         .output()
         .expect("run CLI on synthetic HOME")

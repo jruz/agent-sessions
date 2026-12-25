@@ -19,10 +19,7 @@ pub enum Error {
 }
 
 pub fn digest(text: &str) -> bool {
-    text.len() == 64
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+    text.len() == 64 && sessions::hexadecimal(text)
 }
 
 pub fn event_session(reference: &str) -> Result<&str, Error> {
@@ -61,29 +58,31 @@ async fn read_events(
     selected: Option<&str>,
     required: bool,
 ) -> Result<(Vec<model::Event>, Vec<String>), Error> {
-    if selected.is_some_and(|session| !digest(session)) {
+    let short = required && selected.is_some_and(sessions::short_id);
+    if !short && selected.is_some_and(|session| !digest(session)) {
         return Err(Error::Session);
     }
-    let home = sessions::home()?;
     let mut issues = Vec::new();
-    let mut sources = Vec::new();
-    for provider in [
-        sessions::Agent::Pi,
-        sessions::Agent::Claude,
-        sessions::Agent::Codex,
-        sessions::Agent::Pank,
-    ] {
-        if agent.is_some_and(|agent| agent != provider) {
-            continue;
-        }
-        let discovered = sessions::discover(&home, provider, &mut issues).await;
-        let matches = discovered
-            .into_iter()
-            .filter(|source| selected.is_none_or(|session| source.reference == session));
-        sources.extend(matches);
+    let scope = if short { None } else { agent };
+    let mut sources = sessions::sources(scope, &mut issues).await?;
+    if short && !issues.is_empty() {
+        let diagnostics = issues.join("; ");
+        let error = session::Error::Discovery(diagnostics);
+        let failure = Error::Resolution(error);
+        return Err(failure);
+    }
+    if let Some(reference) = selected {
+        sources.retain(|source| source.reference.starts_with(reference));
     }
     sources.sort_by(|left, right| left.path.cmp(&right.path));
     if selected.is_some() && sources.len() > 1 {
+        return Err(Error::NotFound);
+    }
+    if short
+        && sources
+            .iter()
+            .any(|source| agent.is_some_and(|filter| source.agent != filter))
+    {
         return Err(Error::NotFound);
     }
     if selected.is_some() && sources.is_empty() && (required || agent.is_none()) {
@@ -133,7 +132,7 @@ pub async fn read_session(
     agent: Option<sessions::Agent>,
     selected: &str,
 ) -> Result<(Vec<model::Event>, Vec<String>), Error> {
-    if digest(selected) {
+    if digest(selected) || sessions::short_id(selected) {
         let reference = Some(selected);
         return read_events(agent, reference, true).await;
     }

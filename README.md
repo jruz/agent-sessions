@@ -29,6 +29,20 @@ agent-sessions helps you revisit locally saved Pi, Claude Code, Codex, and Pank 
   cargo install --git https://github.com/jruz/agent-sessions.git
   ```
 
+## Recent conversations
+
+List conversations by last activity and copy an ID into `read`:
+
+```sh
+agent-sessions list
+agent-sessions list --project . --limit 5
+agent-sessions list --agent pank --jsonl
+agent-sessions read SHORT_ID
+```
+
+Conversations without recorded timestamps appear last.
+Use the full `session` reference from JSON Lines for saved links.
+
 ## Search
 
 Find text in conversations and tool inputs and outputs:

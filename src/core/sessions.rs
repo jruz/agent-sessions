@@ -23,6 +23,18 @@ pub struct Source {
     pub reference: String,
 }
 
+pub(in crate::core) fn hexadecimal(text: &str) -> bool {
+    text.bytes()
+        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+}
+
+pub(in crate::core) fn short_id(text: &str) -> bool {
+    let length = text.len();
+    (8..64).contains(&length)
+        && hexadecimal(text)
+        && text.bytes().any(|byte| byte.is_ascii_alphabetic())
+}
+
 fn reference(agent: Agent, relative: &path::Path) -> String {
     let mut hash = sha2::Sha256::new();
     let agent = label(agent);
@@ -63,6 +75,21 @@ pub fn home() -> Result<path::PathBuf, Error> {
         .map(path::PathBuf::from)
         .filter(|home| home.is_absolute())
         .ok_or(Error::Home)
+}
+
+pub(in crate::core) async fn sources(
+    agent: Option<Agent>,
+    issues: &mut Vec<String>,
+) -> Result<Vec<Source>, Error> {
+    let home = home()?;
+    let mut sources = Vec::new();
+    for provider in [Agent::Pi, Agent::Claude, Agent::Codex, Agent::Pank] {
+        if agent.is_none_or(|selected| selected == provider) {
+            let files = discover(&home, provider, issues).await;
+            sources.extend(files);
+        }
+    }
+    Ok(sources)
 }
 
 #[tracing::instrument(skip_all)]

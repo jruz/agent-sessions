@@ -88,6 +88,16 @@ pub fn instant(raw: &str) -> Result<time::OffsetDateTime, Error> {
     Ok(parsed)
 }
 
+pub fn project_path(project: &path::Path) -> Result<path::PathBuf, Error> {
+    let absolute = if project.is_absolute() {
+        project.to_path_buf()
+    } else {
+        env::current_dir()?.join(project)
+    };
+    let normalized = crate::utils::output::normalize_path(&absolute);
+    Ok(normalized)
+}
+
 pub fn prepare(mut arguments: Arguments) -> Result<Filter, Error> {
     let since = arguments.since.as_deref().map(instant).transpose()?;
     let until = arguments.until.as_deref().map(instant).transpose()?;
@@ -103,15 +113,7 @@ pub fn prepare(mut arguments: Arguments) -> Result<Filter, Error> {
     {
         return Err(Error::Command);
     }
-    if let Some(project) = &arguments.project {
-        let absolute = if project.is_absolute() {
-            project.clone()
-        } else {
-            env::current_dir()?.join(project)
-        };
-        let normalized = crate::utils::output::normalize_path(&absolute);
-        arguments.project = Some(normalized);
-    }
+    arguments.project = arguments.project.as_deref().map(project_path).transpose()?;
     Ok(Filter {
         arguments,
         since,

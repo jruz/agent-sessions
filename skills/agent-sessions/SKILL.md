@@ -5,6 +5,17 @@ description: Search and read local Pi, Claude Code, Codex, or Pank sessions. Use
 
 # Search and read saved sessions
 
+List recent conversations before resuming work:
+
+```sh
+agent-sessions list --project . --limit 5 --jsonl
+agent-sessions read SHORT_ID --jsonl
+```
+
+Omit `--project` to include all projects.
+Use `id` for a short reference or `session` for the full reference.
+Check the first message before choosing a session because the current one may appear first.
+
 Find conversations or tool calls:
 
 ```sh

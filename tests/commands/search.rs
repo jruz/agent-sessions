@@ -1,6 +1,41 @@
 use crate::utils::{binary, events, fixtures};
 
 #[test]
+fn finds_active_pank_tool_calls_and_pairs_results_by_call_across_interleaved_tools() {
+    let directory = events::home();
+    let home = directory.path();
+    fixtures::fixture(home, &[events::PANK]);
+    let matches = events::search(
+        home,
+        &[
+            "--project",
+            "/synthetic/pank",
+            "--command",
+            "cargo",
+            "--status",
+            "error",
+        ],
+    );
+    let build = events::one(&matches);
+    assert_eq!(events::text(build, "agent"), "pank");
+    assert_eq!(events::text(build, "time"), "2026-03-02T10:00:02Z");
+    assert!(events::text(build, "input").contains("cargo build"));
+    assert_eq!(events::text(build, "output"), "Build failed");
+    let files = events::search(
+        home,
+        &["--agent", "pank", "--tool", "read", "--status", "success"],
+    );
+    assert_eq!(events::text(events::one(&files), "output"), "Project notes");
+    for hidden in ["Abandoned reply", "Unsaved request"] {
+        assert_eq!(events::search(home, &[hidden]).len(), 0);
+    }
+    let report = fixtures::run(home, &["tools", "--command", "cargo"]);
+    assert!(report.status.success());
+    assert!(binary::stdout(&report).contains("pank\t\"/synthetic/pank\""));
+    assert!(binary::stdout(&report).contains("\terror\t"));
+}
+
+#[test]
 fn lists_all_providers_and_event_kinds_without_a_query() {
     let directory = events::home();
     let home = directory.path();
@@ -279,6 +314,67 @@ fn rejects_invalid_filters_and_reversed_time_ranges() {
         assert_eq!(binary::stdout(&output), "");
         assert_ne!(binary::stderr(&output), "");
     }
+}
+
+#[test]
+fn appends_private_diagnostics_in_the_selected_state_directory() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    let state = home.join("state");
+    let transcript = format!("{}not JSON private-request\n", events::PI.1);
+    fixtures::fixture(home, &[(events::PI.0, &transcript)]);
+    for _attempt in 0..2_usize {
+        let output = fixtures::command(home)
+            .env("XDG_STATE_HOME", &state)
+            .args(["search", "Needle user request", "--jsonl"])
+            .output()
+            .expect("search with a custom state directory");
+        assert_eq!(binary::stderr(&output), "");
+        let matches = events::jsonl(&output);
+        assert_eq!(
+            events::text(events::one(&matches), "text"),
+            "Needle user request"
+        );
+    }
+    let path = state.join("agent-sessions/errors.jsonl");
+    let permissions = path.metadata().expect("private log").permissions();
+    assert_eq!(permissions.mode() & 0o077, 0);
+    let log = std::fs::read_to_string(path).expect("logged diagnostics");
+    assert_eq!(log.lines().count(), 2);
+    assert!(!log.contains("private-request"));
+    assert!(!log.contains("Needle user request"));
+    assert!(
+        !home
+            .join(".local/state/agent-sessions/errors.jsonl")
+            .exists()
+    );
+}
+
+#[test]
+fn reports_a_logging_failure_without_losing_matches_or_printing_private_text() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    fixtures::fixture(
+        home,
+        &[
+            events::PI,
+            (".local/state", "not a directory"),
+            (
+                ".pi/agent/sessions/invalid.jsonl",
+                "not JSON private-request\n",
+            ),
+        ],
+    );
+    let output = fixtures::run(home, &["search", "Needle user request", "--jsonl"]);
+    let matches = events::jsonl(&output);
+    assert_eq!(
+        events::text(events::one(&matches), "text"),
+        "Needle user request"
+    );
+    let warning = binary::stderr(&output);
+    assert!(warning.contains("cannot write error log"));
+    assert!(!warning.contains("private-request"));
 }
 
 #[test]

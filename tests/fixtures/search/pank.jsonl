@@ -1,0 +1,11 @@
+{"type":"pank_session","version":1,"id":"44444444-4444-4444-8444-444444444444","parentId":null,"project":"/synthetic/pank","timestamp":1772445600000}
+{"type":"message","id":"request","parentId":"44444444-4444-4444-8444-444444444444","timestamp":1772445600000,"provider":{"role":"user","content":"Check the build"}}
+{"type":"message","id":"discarded","parentId":"request","timestamp":1772445601000,"provider":{"role":"assistant","content":"Abandoned reply"}}
+{"type":"checkpoint","id":"old","parentId":"discarded","state":{"history":[]}}
+{"type":"tool_call","id":"call","parentId":"request","timestamp":1772445602000,"callId":"build","name":"shell","arguments":{"command":"cargo build"},"provider":{"type":"function_call","call_id":"build","name":"shell","arguments":"{\"command\":\"cargo build\"}"}}
+{"type":"tool_call","id":"lookup","parentId":"call","timestamp":1772445603000,"callId":"read-file","name":"read","arguments":{"path":"README.md"},"provider":{"type":"function_call","call_id":"read-file","name":"read","arguments":"{\"path\":\"README.md\"}"}}
+{"type":"tool_result","id":"file","parentId":"lookup","timestamp":1772445604000,"callId":"read-file","status":"success","content":"Project notes","provider":{"type":"function_call_output","call_id":"read-file","output":"Project notes"}}
+{"type":"tool_result","id":"result","parentId":"file","timestamp":1772445605000,"callId":"build","status":"error","content":"Build failed","provider":{"type":"function_call_output","call_id":"build","output":"Build failed"}}
+{"type":"message","id":"reply","parentId":"result","timestamp":1772445606000,"provider":{"role":"assistant","content":[{"type":"output_text","text":"Missing dependency"}]}}
+{"type":"checkpoint","id":"saved","parentId":"reply","state":{"history":[]}}
+{"type":"message","id":"draft","parentId":"saved","timestamp":1772445607000,"provider":{"role":"user","content":"Unsaved request"}}

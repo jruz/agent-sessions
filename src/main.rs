@@ -6,7 +6,7 @@ mod utils;
 use std::process::ExitCode;
 
 use clap::Parser as _;
-use commands::{conversation, event, read, search, tools, version};
+use commands::{conversation, event, list, read, search, tools, version};
 use utils::output::Output;
 
 #[derive(Debug, clap::Parser)]
@@ -24,7 +24,11 @@ enum Command {
     Conversation(conversation::Arguments),
     #[command(about = "Inspect a message or tool call with nearby context")]
     Event(event::Arguments),
-    #[command(about = "Read a conversation by session UUID or reference, or numeric Pank ID")]
+    #[command(about = "List saved conversations by last activity, newest first")]
+    List(list::Arguments),
+    #[command(
+        about = "Read a conversation by session UUID or reference, short ID, or numeric Pank ID"
+    )]
     Read(read::Arguments),
     #[command(
         about = "Find conversations and tool calls",
@@ -41,6 +45,7 @@ async fn run(command: Command) -> Output {
     match command {
         Command::Conversation(arguments) => conversation::run(arguments).await,
         Command::Search(arguments) => search::run(arguments).await,
+        Command::List(arguments) => list::run(arguments).await,
         Command::Read(arguments) => read::run(arguments).await,
         Command::Tools(arguments) => tools::run(arguments).await,
         Command::Event(arguments) => event::run(arguments).await,
