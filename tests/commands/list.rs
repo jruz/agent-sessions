@@ -169,3 +169,71 @@ fn filters_before_limiting_and_resolves_dot_from_the_working_directory() {
         assert_ne!(binary::stderr(&error), "");
     }
 }
+
+#[test]
+fn lists_and_reads_agy_sessions_with_project_from_history_and_ignores_chunks() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    let id = "55555555-5555-4555-8555-555555555555";
+    let transcript = include_str!("../fixtures/conversation/agy.jsonl");
+    let history = format!(
+        r#"{{"display":"Inspect the logs.","timestamp":1798233196977,"workspace":"/synthetic/agy","conversationId":"{id}"}}"#
+    );
+    fixtures::fixture(
+        home,
+        &[
+            (
+                &format!(
+                    ".gemini/antigravity-cli/brain/{id}/.system_generated/logs/transcript_full.jsonl"
+                ),
+                transcript,
+            ),
+            (
+                &format!(
+                    ".gemini/antigravity-cli/brain/{id}/.system_generated/logs/transcript.jsonl"
+                ),
+                transcript,
+            ),
+            (
+                &format!(
+                    ".gemini/antigravity-cli/brain/{id}/.system_generated/logs/chunks/transcript_full/chunk-0.jsonl"
+                ),
+                transcript,
+            ),
+            (".gemini/antigravity-cli/history.jsonl", &history),
+        ],
+    );
+    let listed = fixtures::run(
+        home,
+        &[
+            "list",
+            "--agent",
+            "agy",
+            "--project",
+            "/synthetic/agy",
+            "--jsonl",
+        ],
+    );
+    assert_eq!(binary::stderr(&listed), "");
+    let rows = events::rows(&listed);
+    let row = events::one(&rows);
+    assert_eq!(events::text(row, "agent"), "agy");
+    assert_eq!(events::text(row, "project"), "/synthetic/agy");
+    assert_eq!(events::text(row, "time"), "2026-12-07T13:11:16Z");
+    assert_eq!(events::text(row, "first_message"), "Inspect the logs.");
+    let short = events::text(row, "id");
+    let full = events::text(row, "session");
+    for selector in [short, full, id] {
+        let read = fixtures::run(home, &["read", selector, "--agent", "agy", "--jsonl"]);
+        let messages = events::jsonl(&read);
+        assert_eq!(messages.len(), 4);
+        assert_eq!(
+            events::text(messages.first().expect("first"), "text"),
+            "Inspect the logs."
+        );
+        assert_eq!(
+            events::text(messages.last().expect("last"), "text"),
+            "All clear."
+        );
+    }
+}

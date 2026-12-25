@@ -34,7 +34,9 @@ pub fn project(agent: sessions::Agent, record: &Value) -> Option<&path::Path> {
         (sessions::Agent::Pi, "session") | (sessions::Agent::Claude, "assistant" | "user") => {
             jsonl::text(record, "cwd")
         }
-        (sessions::Agent::Pank, "pank_session") => jsonl::text(record, "project"),
+        (sessions::Agent::Agy, "agy_session") | (sessions::Agent::Pank, "pank_session") => {
+            jsonl::text(record, "project")
+        }
         (sessions::Agent::Codex, "session_meta" | "turn_context") => {
             let payload = record.get("payload")?;
             jsonl::text(payload, "cwd")
@@ -48,6 +50,7 @@ pub fn project(agent: sessions::Agent, record: &Value) -> Option<&path::Path> {
 pub fn events(agent: sessions::Agent, record: &Value) -> Vec<Event<'_>> {
     let mut events = Vec::new();
     match agent {
+        sessions::Agent::Agy => (),
         sessions::Agent::Pi => pi(record, &mut events),
         sessions::Agent::Pank => pank(record, &mut events),
         sessions::Agent::Claude => claude(record, &mut events),

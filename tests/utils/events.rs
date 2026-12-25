@@ -48,7 +48,7 @@ pub fn jsonl(output: &process::Output) -> Vec<serde_json::Value> {
         assert_ne!(text(event, "session"), "");
         assert!(matches!(
             text(event, "agent"),
-            "pi" | "claude" | "codex" | "pank"
+            "agy" | "pi" | "claude" | "codex" | "pank"
         ));
         for field in ["project", "time"] {
             let value = event.get(field).expect("nullable common field");

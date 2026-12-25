@@ -2,6 +2,10 @@ use crate::utils::{binary, fixtures};
 
 const ID: &str = "12345678-9abc-4def-8123-456789abcdef";
 const MISSING: &str = "00000000-0000-0000-0000-000000000000";
+const AGY: (&str, &str) = (
+    ".gemini/antigravity-cli/brain/12345678-9abc-4def-8123-456789abcdef/.system_generated/logs/transcript_full.jsonl",
+    include_str!("../fixtures/conversation/agy.jsonl"),
+);
 const PI: (&str, &str) = (
     ".pi/agent/sessions/project/2026-12-07T13-11-11-405Z_12345678-9abc-4def-8123-456789abcdef.jsonl",
     include_str!("../fixtures/conversation/pi.jsonl"),
@@ -23,8 +27,8 @@ fn displays_only_the_selected_agents_conversation() {
         ".pi/agent/sessions/other/00000000-0000-0000-0000-000000000000.jsonl",
         r#"{"type":"message","message":{"role":"user","content":"unrelated-user"}}"#,
     );
-    fixtures::fixture(home, &[PI, CLAUDE, CODEX, other]);
-    for agent in ["pi", "claude", "codex"] {
+    fixtures::fixture(home, &[AGY, PI, CLAUDE, CODEX, other]);
+    for agent in ["agy", "pi", "claude", "codex"] {
         let output = fixtures::run(home, &["conversation", "--agent", agent, "--session", ID]);
         let stderr = binary::stderr(&output);
         assert!(output.status.success(), "{stderr}");

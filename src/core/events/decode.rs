@@ -294,6 +294,7 @@ fn tools(
     issues: &mut Vec<String>,
 ) {
     match agent {
+        sessions::Agent::Agy => (),
         sessions::Agent::Pank => match jsonl::text(value, "type") {
             Some("tool_call") => call(
                 value,

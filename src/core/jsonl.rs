@@ -1,6 +1,6 @@
 use tokio::io::AsyncBufReadExt as _;
 
-use crate::core::{diagnostics, pank, sessions};
+use crate::core::{agy, diagnostics, pank, sessions};
 
 pub enum Mode {
     Recover,
@@ -41,6 +41,16 @@ where
     };
     let mut issues = Vec::new();
     let mut failures = Vec::new();
+    if source.agent == sessions::Agent::Agy {
+        match agy::session_record(path).await {
+            Ok(Some(header)) => emit(&header, 0, &[], &mut callback, &mut failures),
+            Ok(None) => (),
+            Err(error) => {
+                let message = error.to_string();
+                issues.push(message);
+            }
+        }
+    }
     let mut reader = tokio::io::BufReader::new(file);
     let mut bytes = Vec::new();
     let mut line = 0;
@@ -57,7 +67,10 @@ where
                     continue;
                 }
                 match parse(&bytes) {
-                    Ok(value) => {
+                    Ok(mut value) => {
+                        if source.agent == sessions::Agent::Agy {
+                            agy::normalize(&mut value);
+                        }
                         emit(&value, line, &bytes, &mut callback, &mut failures);
                     }
                     Err(error) => {

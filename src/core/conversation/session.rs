@@ -1,7 +1,7 @@
 use std::path;
 
-use crate::core::jsonl;
 use crate::core::sessions::{self, Agent};
+use crate::core::{agy, jsonl};
 
 use super::messages;
 
@@ -70,7 +70,13 @@ pub async fn resolve(
 ) -> Result<sessions::Source, Error> {
     let home = sessions::home()?;
     let mut matched = Vec::new();
-    for provider in [Agent::Pi, Agent::Claude, Agent::Codex, Agent::Pank] {
+    for provider in [
+        Agent::Agy,
+        Agent::Pi,
+        Agent::Claude,
+        Agent::Codex,
+        Agent::Pank,
+    ] {
         if agent.is_some_and(|agent| agent != provider) {
             continue;
         }
@@ -159,9 +165,9 @@ where
 fn recorded_id(agent: Agent, record: &serde_json::Value) -> Result<Option<&str>, Error> {
     let kind = jsonl::text(record, "type");
     let id = match (agent, kind) {
-        (Agent::Pi, Some("session")) | (Agent::Pank, Some("pank_session")) => {
-            jsonl::text(record, "id")
-        }
+        (Agent::Agy, Some("agy_session"))
+        | (Agent::Pi, Some("session"))
+        | (Agent::Pank, Some("pank_session")) => jsonl::text(record, "id"),
         (Agent::Claude, Some("user" | "assistant")) => jsonl::text(record, "sessionId"),
         (Agent::Codex, Some("session_meta")) => {
             let payload = record.get("payload").ok_or(Error::Identity)?;
@@ -173,6 +179,10 @@ fn recorded_id(agent: Agent, record: &serde_json::Value) -> Result<Option<&str>,
 }
 
 fn matches_id(agent: Agent, id: &Id, path: &path::Path) -> bool {
+    if agent == Agent::Agy {
+        return id.0.contains('-')
+            && agy::session_id(path).is_some_and(|session| session.eq_ignore_ascii_case(&id.0));
+    }
     let Some(stem) = path.file_stem().and_then(std::ffi::OsStr::to_str) else {
         return false;
     };
@@ -184,6 +194,7 @@ fn matches_id(agent: Agent, id: &Id, path: &path::Path) -> bool {
         return false;
     }
     match agent {
+        Agent::Agy => false,
         Agent::Pi => prefix.is_empty() || prefix.ends_with('_'),
         Agent::Claude | Agent::Pank => prefix.is_empty(),
         Agent::Codex => prefix.starts_with("rollout-") && prefix.ends_with('-'),

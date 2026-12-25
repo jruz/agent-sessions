@@ -173,6 +173,7 @@ async fn discover(
 ) -> Vec<sessions::Source> {
     let mut files = Vec::new();
     for agent in [
+        sessions::Agent::Agy,
         sessions::Agent::Pi,
         sessions::Agent::Claude,
         sessions::Agent::Codex,

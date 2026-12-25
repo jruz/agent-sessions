@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use crate::core::agy;
 use crate::core::jsonl::text;
 use crate::core::sessions::Agent;
 
@@ -16,6 +17,7 @@ pub struct Message<'record> {
 
 pub fn decode(agent: Agent, record: &Value) -> Option<Message<'_>> {
     let message = match agent {
+        Agent::Agy => agy_message(record),
         Agent::Pi => pi(record),
         Agent::Pank => pank(record),
         Agent::Claude => claude(record),
@@ -51,6 +53,27 @@ pub fn render(message: &Message<'_>, color: bool) -> String {
         }
     }
     format!("{speaker}\n{visible}\n")
+}
+
+fn agy_message(record: &Value) -> Option<Message<'_>> {
+    match text(record, "type")? {
+        "USER_INPUT" => {
+            let content = text(record, "content")?;
+            let part = agy::user_request(content);
+            (!part.is_empty()).then(|| Message {
+                parts: vec![part],
+                role: Role::User,
+            })
+        }
+        "PLANNER_RESPONSE" => {
+            let part = text(record, "content").filter(|part| !part.trim().is_empty())?;
+            Some(Message {
+                parts: vec![part],
+                role: Role::Assistant,
+            })
+        }
+        _ => None,
+    }
 }
 
 fn pank(record: &Value) -> Option<Message<'_>> {
