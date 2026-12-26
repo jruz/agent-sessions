@@ -16,7 +16,7 @@ fn lists_each_conversation_by_last_activity_across_agents_and_time_zones() {
             ),
         ],
     );
-    let output = fixtures::run(home, &["list", "--jsonl"]);
+    let output = fixtures::run(home, &["list", "--all", "--jsonl"]);
     assert_eq!(binary::stderr(&output), "");
     let rows = events::rows(&output);
     let messages: Vec<_> = rows
@@ -39,7 +39,7 @@ fn lists_each_conversation_by_last_activity_across_agents_and_time_zones() {
     assert_eq!(events::text(newest, "time"), "2026-03-02T10:00:06Z");
     let oldest = rows.last().expect("undated conversation");
     assert!(oldest.get("time").expect("nullable time").is_null());
-    let plain = fixtures::run(home, &["list", "--limit", "1"]);
+    let plain = fixtures::run(home, &["list", "--all", "--limit", "1"]);
     assert!(plain.status.success());
     let listing = binary::stdout(&plain);
     for value in [
@@ -60,8 +60,9 @@ fn opens_the_same_conversation_from_filtered_short_ids_and_full_references() {
     let directory = events::home();
     let home = directory.path();
     fixtures::fixture(home, &[events::PANK]);
-    let all = fixtures::run(home, &["list", "--jsonl"]);
+    let all = fixtures::run(home, &["list", "--all", "--jsonl"]);
     let all = events::rows(&all);
+    assert_eq!(all.len(), 4);
     for row in &all {
         let agent = events::text(row, "agent");
         let project = events::text(row, "project");
@@ -111,7 +112,7 @@ fn honors_the_pank_config_directory_and_rejects_mismatched_journals() {
         .expect("Pank session path");
     let mut list = fixtures::command(home);
     list.env("PANK_CONFIG_DIR", &config)
-        .args(["list", "--agent", "pank", "--jsonl"]);
+        .args(["list", "--all", "--agent", "pank", "--jsonl"]);
     fixtures::fixture(home, &[events::PANK]);
     let empty = list.output().expect("no sessions in alternate config");
     assert!(empty.status.success());
@@ -162,12 +163,61 @@ fn filters_before_limiting_and_resolves_dot_from_the_working_directory() {
     );
     assert!(empty.status.success());
     assert_eq!(binary::stdout(&empty), "");
-    for invalid in ["0", "-1", "two"] {
+    for invalid in ["-1", "two"] {
         let error = fixtures::run(home, &["list", "--limit", invalid]);
         assert!(!error.status.success());
         assert_eq!(binary::stdout(&error), "");
         assert_ne!(binary::stderr(&error), "");
     }
+}
+
+#[test]
+fn defaults_to_twenty_local_conversations_and_keeps_scope_independent_of_limit() {
+    let directory = events::home();
+    let home = directory.path();
+    let project = home.to_str().expect("temporary project path");
+    for index in 1_u8..=21 {
+        let path = format!(".pi/agent/sessions/local/{index}.jsonl");
+        let local = events::PI
+            .1
+            .replace("/synthetic/unified", project)
+            .replace("2026-03-01", &format!("2026-02-{index:02}"));
+        fixtures::fixture(home, &[(&path, &local)]);
+    }
+    let recent = fixtures::run(home, &["list", "--jsonl"]);
+    let recent = events::rows(&recent);
+    let explicit = fixtures::run(home, &["list", "--project", ".", "--jsonl"]);
+    assert_eq!(recent, events::rows(&explicit));
+    assert_eq!(recent.len(), 20);
+    assert!(
+        recent
+            .iter()
+            .all(|row| events::text(row, "project") == project)
+    );
+    let local = fixtures::run(home, &["list", "--limit", "0", "--jsonl"]);
+    let local = events::rows(&local);
+    assert_eq!(local.len(), 21);
+    assert!(local.starts_with(&recent));
+    let global = fixtures::run(home, &["list", "--all", "--jsonl"]);
+    let global = events::rows(&global);
+    assert_eq!(global.len(), 20);
+    assert_ne!(global, recent);
+    let unlimited = fixtures::run(home, &["list", "--all", "--limit", "0", "--jsonl"]);
+    let unlimited = events::rows(&unlimited);
+    assert_eq!(unlimited.len(), 24);
+    assert!(unlimited.starts_with(&global));
+}
+
+#[test]
+fn rejects_conflicting_project_scopes() {
+    let directory = events::home();
+    let home = directory.path();
+    let output = fixtures::run(home, &["list", "--all", "--project", "."]);
+    assert!(!output.status.success());
+    assert_eq!(binary::stdout(&output), "");
+    let diagnostic = binary::stderr(&output);
+    assert!(diagnostic.contains("--all"));
+    assert!(diagnostic.contains("--project"));
 }
 
 #[test]

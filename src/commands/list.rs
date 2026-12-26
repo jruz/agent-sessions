@@ -8,18 +8,32 @@ use crate::utils::output::Output;
 pub struct Arguments {
     #[arg(long, value_enum, help = "List only this agent")]
     agent: Option<Agent>,
+    #[arg(long, conflicts_with = "project", help = "List across all projects")]
+    all: bool,
     #[arg(long, help = "Output JSON Lines for scripts and agents")]
     jsonl: bool,
-    #[arg(long, value_name = "N", help = "Show the N most recent conversations")]
-    limit: Option<NonZeroUsize>,
-    #[arg(long, value_name = "PATH", help = "List only this project directory")]
-    project: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = 20,
+        help = "Show the N most recent conversations (0 for no limit)"
+    )]
+    limit: usize,
+    #[arg(
+        long,
+        value_name = "PATH",
+        default_value = ".",
+        help = "List only this project directory"
+    )]
+    project: PathBuf,
 }
 
 #[tracing::instrument(skip_all)]
 pub async fn run(arguments: Arguments) -> Output {
-    let project = arguments.project.as_deref();
-    match list::recent(arguments.agent, project, arguments.limit, arguments.jsonl).await {
+    let path = arguments.project.as_path();
+    let project = (!arguments.all).then_some(path);
+    let limit = NonZeroUsize::new(arguments.limit);
+    match list::recent(arguments.agent, project, limit, arguments.jsonl).await {
         Ok((text, diagnostics)) => Output {
             text,
             diagnostics,

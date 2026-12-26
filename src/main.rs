@@ -24,7 +24,7 @@ enum Command {
     Conversation(conversation::Arguments),
     #[command(about = "Inspect a message or tool call with nearby context")]
     Event(event::Arguments),
-    #[command(about = "List saved conversations by last activity, newest first")]
+    #[command(about = "List recent conversations in the current directory, newest first")]
     List(list::Arguments),
     #[command(
         about = "Read a conversation by session UUID or reference, short ID, or numeric Pank ID"

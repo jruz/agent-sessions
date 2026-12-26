@@ -31,13 +31,20 @@ agent-sessions helps you revisit locally saved Agy, Pi, Claude Code, Codex, and 
 
 ## Recent conversations
 
-List conversations by last activity and copy an ID into `read`:
+List the latest 20 conversations in the current directory and copy an ID into `read`:
 
 ```sh
 agent-sessions list
-agent-sessions list --project . --limit 5
-agent-sessions list --agent pank --jsonl
 agent-sessions read SHORT_ID
+```
+
+Use `--project PATH` for another directory or `--all` for every project.
+Set `--limit 0` to remove the result limit.
+
+```sh
+agent-sessions list --project ../another-project --limit 5
+agent-sessions list --all --agent pank --jsonl
+agent-sessions list --all --limit 0
 ```
 
 Conversations without recorded timestamps appear last.

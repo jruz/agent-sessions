@@ -5,14 +5,16 @@ description: Search and read local Agy, Pi, Claude Code, Codex, or Pank sessions
 
 # Search and read saved sessions
 
-List recent conversations before resuming work:
+List the latest 20 conversations in the current directory before resuming work:
 
 ```sh
-agent-sessions list --project . --limit 5 --jsonl
+agent-sessions list --jsonl
 agent-sessions read SHORT_ID --jsonl
 ```
 
-Omit `--project` to include all projects.
+Use `list --all` for every project or `list --project PATH` for another directory.
+Use `--limit N` to change the result count. `--limit 0` removes the limit.
+
 Use `id` for a short reference or `session` for the full reference.
 Check the first message before choosing a session because the current one may appear first.
 
