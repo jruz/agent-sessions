@@ -1,6 +1,6 @@
 ---
 name: agent-sessions
-description: Search and read local Pi, Claude Code, Codex, or Pank sessions. Use to recall conversations, inspect tool calls, or investigate recorded failures.
+description: Search and read local Agy, Pi, Claude Code, Codex, or Pank sessions. Use to recall conversations, inspect tool calls, or investigate recorded failures.
 ---
 
 # Search and read saved sessions

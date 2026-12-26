@@ -6,7 +6,7 @@ use sha2::Digest as _;
 use crate::core::audit::provider;
 use crate::core::conversation::{messages, session};
 use crate::core::events::model::{Content, Event, Status};
-use crate::core::{jsonl, sessions};
+use crate::core::{agy, jsonl, sessions};
 
 type Decoded = Vec<(Option<String>, Content)>;
 
@@ -224,6 +224,16 @@ fn command(
     block: &Value,
     input_key: &str,
 ) -> Result<Option<String>, Error> {
+    if agent == sessions::Agent::Agy {
+        if jsonl::text(block, "name") != Some("run_command") {
+            return Ok(None);
+        }
+        let command = agy::command(block)?;
+        if command.is_none() {
+            return Err(Error::Command);
+        }
+        return Ok(command);
+    }
     let tool = jsonl::text(block, "name");
     let namespace = jsonl::text(block, "namespace");
     let key = match (agent, namespace, tool, input_key) {
@@ -286,6 +296,36 @@ fn blocks(message: &Value) -> impl Iterator<Item = &Value> {
         .flatten()
 }
 
+fn agy_tools(
+    value: &Value,
+    records: &mut Records,
+    contents: &mut Decoded,
+    issues: &mut Vec<String>,
+) {
+    match jsonl::text(value, "type") {
+        Some("PLANNER_RESPONSE") => {
+            let calls = value
+                .get("tool_calls")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten();
+            for block in calls {
+                call(
+                    block,
+                    "id",
+                    "args",
+                    records,
+                    contents,
+                    issues,
+                    sessions::Agent::Agy,
+                );
+            }
+        }
+        Some("GENERIC") => result(value, "call_id", "content", records),
+        _ => (),
+    }
+}
+
 fn tools(
     agent: sessions::Agent,
     value: &Value,
@@ -294,7 +334,7 @@ fn tools(
     issues: &mut Vec<String>,
 ) {
     match agent {
-        sessions::Agent::Agy => (),
+        sessions::Agent::Agy => agy_tools(value, records, contents, issues),
         sessions::Agent::Pank => match jsonl::text(value, "type") {
             Some("tool_call") => call(
                 value,

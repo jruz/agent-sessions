@@ -1,6 +1,6 @@
 # agent-sessions
 
-agent-sessions helps you revisit locally saved Pi, Claude Code, Codex, and Pank sessions:
+agent-sessions helps you revisit locally saved Agy, Pi, Claude Code, Codex, and Pank sessions:
 
 - Read past conversations to resume work with context.
 - Search conversations and tool calls across projects.

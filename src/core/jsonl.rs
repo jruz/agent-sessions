@@ -52,6 +52,7 @@ where
         }
     }
     let mut reader = tokio::io::BufReader::new(file);
+    let mut agy_state = agy::State::default();
     let mut bytes = Vec::new();
     let mut line = 0;
     loop {
@@ -69,11 +70,14 @@ where
                 match parse(&bytes) {
                     Ok(mut value) => {
                         if source.agent == sessions::Agent::Agy {
-                            agy::normalize(&mut value);
+                            agy::normalize(&mut agy_state, &mut value);
                         }
                         emit(&value, line, &bytes, &mut callback, &mut failures);
                     }
                     Err(error) => {
+                        if source.agent == sessions::Agent::Agy {
+                            agy::discard_pending(&mut agy_state);
+                        }
                         let message = error.to_string();
                         let parser = match error {
                             Error::Json(error) => Some(error),

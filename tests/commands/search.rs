@@ -36,6 +36,96 @@ fn finds_active_pank_tool_calls_and_pairs_results_by_call_across_interleaved_too
 }
 
 #[test]
+fn finds_agy_tool_calls_pairs_parallel_results_and_inspects_events() {
+    let directory = tempfile::tempdir().expect("synthetic HOME");
+    let home = directory.path();
+    let id = "66666666-6666-4666-8666-666666666666";
+    let transcript = include_str!("../fixtures/search/agy.jsonl");
+    let history = format!(
+        r#"{{"display":"Check the Agy build","timestamp":1772532000000,"workspace":"/synthetic/agy","conversationId":"{id}"}}"#
+    );
+    fixtures::fixture(
+        home,
+        &[
+            (
+                &format!(
+                    ".gemini/antigravity-cli/brain/{id}/.system_generated/logs/transcript_full.jsonl"
+                ),
+                transcript,
+            ),
+            (".gemini/antigravity-cli/history.jsonl", &history),
+        ],
+    );
+    let failed = events::search(
+        home,
+        &[
+            "--agent",
+            "agy",
+            "--project",
+            "/synthetic/agy",
+            "--command",
+            "cargo",
+            "--status",
+            "error",
+        ],
+    );
+    let build = events::one(&failed);
+    assert_eq!(events::text(build, "tool"), "run_command");
+    assert_eq!(events::text(build, "time"), "2026-03-03T10:00:01Z");
+    assert!(events::text(build, "input").contains("cargo check --all-targets"));
+    assert!(events::text(build, "output").contains("Agy build failed"));
+    let read_ok = events::search(
+        home,
+        &[
+            "--agent",
+            "agy",
+            "--tool",
+            "read_file",
+            "--status",
+            "success",
+        ],
+    );
+    assert!(events::text(events::one(&read_ok), "output").contains("agy-demo"));
+    let canceled = events::search(
+        home,
+        &["--agent", "agy", "--tool", "read_file", "--status", "error"],
+    );
+    assert!(events::text(events::one(&canceled), "output").contains("Step was canceled"));
+    let running = events::search(
+        home,
+        &[
+            "--agent",
+            "agy",
+            "--command",
+            "cargo",
+            "--status",
+            "unknown",
+        ],
+    );
+    assert!(events::text(events::one(&running), "input").contains("cargo test"));
+    let reference = events::text(build, "reference");
+    let inspected = fixtures::run(home, &["event", reference, "--jsonl"]);
+    let context = events::jsonl(&inspected);
+    assert!(
+        context
+            .iter()
+            .any(|row| events::text(row, "reference") == reference)
+    );
+    let full = fixtures::run(
+        home,
+        &["read", id, "--agent", "agy", "--include-tools", "--jsonl"],
+    );
+    let all = events::jsonl(&full);
+    assert_eq!(all.len(), 6);
+    let report = fixtures::run(home, &["tools", "--command", "cargo"]);
+    assert!(report.status.success());
+    let rows = binary::stdout(&report);
+    assert!(rows.contains("agy\t\"/synthetic/agy\""));
+    assert!(rows.contains("\terror\t"));
+    assert!(rows.contains("\tunknown\t"));
+}
+
+#[test]
 fn lists_all_providers_and_event_kinds_without_a_query() {
     let directory = events::home();
     let home = directory.path();

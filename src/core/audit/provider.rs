@@ -2,7 +2,7 @@ use std::path;
 
 use serde_json::Value;
 
-use crate::core::{jsonl, sessions};
+use crate::core::{agy, jsonl, sessions};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -50,13 +50,51 @@ pub fn project(agent: sessions::Agent, record: &Value) -> Option<&path::Path> {
 pub fn events(agent: sessions::Agent, record: &Value) -> Vec<Event<'_>> {
     let mut events = Vec::new();
     match agent {
-        sessions::Agent::Agy => (),
+        sessions::Agent::Agy => agy_events(record, &mut events),
         sessions::Agent::Pi => pi(record, &mut events),
         sessions::Agent::Pank => pank(record, &mut events),
         sessions::Agent::Claude => claude(record, &mut events),
         sessions::Agent::Codex => codex(record, &mut events),
     }
     events
+}
+
+fn agy_events<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
+    match jsonl::text(record, "type") {
+        Some("PLANNER_RESPONSE") => {
+            let calls = record
+                .get("tool_calls")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten();
+            for block in calls {
+                let Some(id) = jsonl::text(block, "id") else {
+                    continue;
+                };
+                let command = agy::command(block).map_err(Error::Arguments);
+                events.push(Event::Call { id, command });
+            }
+        }
+        Some("GENERIC") => {
+            let Some(id) = jsonl::text(record, "call_id") else {
+                return;
+            };
+            let outcome = match record.get("exit_code").and_then(Value::as_i64) {
+                Some(code) => {
+                    let result = exit(code);
+                    Some(result)
+                }
+                None => match jsonl::text(record, "status") {
+                    Some("DONE") => Some(Outcome::Success),
+                    Some("ERROR" | "FAILED" | "CANCELED") => Some(Outcome::Error),
+                    Some("RUNNING") => Some(Outcome::Unknown),
+                    _ => None,
+                },
+            };
+            add_evidence(events, id, outcome);
+        }
+        _ => (),
+    }
 }
 
 fn pank<'record>(record: &'record Value, events: &mut Vec<Event<'record>>) {
