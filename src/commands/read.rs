@@ -6,9 +6,21 @@ use crate::utils::output::Output;
 pub struct Arguments {
     #[arg(long, value_enum, help = "Read only this agent")]
     agent: Option<Agent>,
-    #[arg(long, help = "Include tool inputs, outputs, and outcomes")]
+    #[arg(
+        long,
+        help = "Show event metadata and, with --include-tools, successful tool output"
+    )]
+    full: bool,
+
+    #[arg(
+        long,
+        help = "Include tool inputs, outputs, and outcomes (successful outputs require --full)"
+    )]
     include_tools: bool,
-    #[arg(long, help = "Output JSON Lines for scripts and agents")]
+    #[arg(
+        long,
+        help = "Output JSON Lines for scripts and agents (role and text only for compact messages)"
+    )]
     jsonl: bool,
     #[arg(
         value_name = "SESSION_REF",
@@ -29,8 +41,13 @@ pub async fn run(arguments: Arguments) -> Output {
                         || matches!(event.content, model::Content::Message { .. })
                 })
                 .collect();
+            let text = if arguments.full {
+                view::render(&events, arguments.jsonl)
+            } else {
+                view::render_session(&events, arguments.jsonl)
+            };
             Output {
-                text: view::render(&events, arguments.jsonl),
+                text,
                 diagnostics,
                 success: true,
             }

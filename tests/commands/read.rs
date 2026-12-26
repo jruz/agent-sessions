@@ -8,7 +8,7 @@ fn reads_only_the_saved_pank_branch_and_ignores_an_unfinished_checkpoint() {
     let transcript = format!("{}{pending}", events::PANK.1);
     fixtures::fixture(home, &[(events::PANK.0, &transcript)]);
     let id = "44444444-4444-4444-8444-444444444444";
-    let read = fixtures::run(home, &["read", id, "--jsonl"]);
+    let read = fixtures::run(home, &["read", id, "--full", "--jsonl"]);
     let messages = events::jsonl(&read);
     let bodies: Vec<_> = messages
         .iter()
@@ -43,7 +43,7 @@ fn reads_legacy_pank_ids_and_pairs_shell_results_without_a_timestamp() {
     ] {
         let path = format!(".config/pank/sessions/rust/{id}.json");
         fixtures::fixture(home, &[(&path, checkpoint)]);
-        let output = fixtures::run(home, &["read", id, "--include-tools", "--jsonl"]);
+        let output = fixtures::run(home, &["read", id, "--include-tools", "--full", "--jsonl"]);
         let rows = events::jsonl(&output);
         let [user, tool, reply]: &[_; 3] =
             rows.as_slice().try_into().expect("user, tool and reply");
@@ -66,14 +66,17 @@ fn reads_the_search_session_hash_with_optional_paired_tools() {
     let selected = events::search(home, &["--agent", "pi"]);
     let first = selected.first().expect("Pi event");
     let session = events::text(first, "session");
-    let output = fixtures::run(home, &["read", session, "--jsonl"]);
+    let output = fixtures::run(home, &["read", session, "--full", "--jsonl"]);
     let conversation = events::jsonl(&output);
     let expected: Vec<_> = selected
         .iter()
         .filter(|row| events::text(row, "kind") == "message")
         .collect();
     assert_eq!(conversation.iter().collect::<Vec<_>>(), expected);
-    let with_tools = fixtures::run(home, &["read", session, "--include-tools", "--jsonl"]);
+    let with_tools = fixtures::run(
+        home,
+        &["read", session, "--include-tools", "--full", "--jsonl"],
+    );
     assert_eq!(events::jsonl(&with_tools), selected);
     let tool = events::search(
         home,
@@ -124,7 +127,7 @@ fn reads_large_messages_with_and_without_a_trailing_newline() {
                 &transcript,
             )],
         );
-        let output = fixtures::run(home, &["read", session, "--jsonl"]);
+        let output = fixtures::run(home, &["read", session, "--full", "--jsonl"]);
         assert_eq!(binary::stderr(&output), "");
         let conversation = events::jsonl(&output);
         assert_eq!(events::text(events::one(&conversation), "text"), text);
@@ -139,7 +142,10 @@ fn resolves_each_provider_without_crossing_sessions() {
         let selected = events::search(home, &["--agent", agent]);
         let first = selected.first().expect("provider event");
         let session = events::text(first, "session");
-        let output = fixtures::run(home, &["read", session, "--include-tools", "--jsonl"]);
+        let output = fixtures::run(
+            home,
+            &["read", session, "--include-tools", "--full", "--jsonl"],
+        );
         assert_eq!(events::jsonl(&output), selected);
     }
 }
@@ -247,7 +253,7 @@ fn keeps_references_after_append_and_rejects_replaced_events() {
     fixtures::fixture(home, &[(events::PI.0, &appended)]);
     let shown = fixtures::run(home, &["event", reference, "--context", "0", "--jsonl"]);
     assert_eq!(events::one(&events::jsonl(&shown)), focus);
-    let read = fixtures::run(home, &["read", session, "--jsonl"]);
+    let read = fixtures::run(home, &["read", session, "--full", "--jsonl"]);
     assert!(
         events::jsonl(&read)
             .iter()

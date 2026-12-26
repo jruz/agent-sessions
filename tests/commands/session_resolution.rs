@@ -44,7 +44,7 @@ fn discovers_unique_uuids_in_each_store_without_using_uuid_version() {
             assert!(explicit.status.success(), "{}", binary::stderr(&explicit));
             assert_eq!(binary::stdout(&explicit), binary::stdout(&inferred));
         }
-        let output = fixtures::run(home, &["read", ID, "--include-tools", "--jsonl"]);
+        let output = fixtures::run(home, &["read", ID, "--full", "--include-tools", "--jsonl"]);
         let decoded = events::jsonl(&output);
         assert!(
             decoded
@@ -53,7 +53,10 @@ fn discovers_unique_uuids_in_each_store_without_using_uuid_version() {
         );
         let first = decoded.first().expect("resolved event");
         let reference = events::text(first, "session");
-        let referenced = fixtures::run(home, &["read", reference, "--include-tools", "--jsonl"]);
+        let referenced = fixtures::run(
+            home,
+            &["read", reference, "--full", "--include-tools", "--jsonl"],
+        );
         assert_eq!(events::jsonl(&referenced), decoded);
     }
 }
@@ -119,7 +122,10 @@ fn preserves_opaque_session_references_and_explicit_agent_filters() {
         let selected = events::search(home, &["--agent", agent]);
         let first = selected.first().expect("provider event");
         let session = events::text(first, "session");
-        let implicit = fixtures::run(home, &["read", session, "--include-tools", "--jsonl"]);
+        let implicit = fixtures::run(
+            home,
+            &["read", session, "--full", "--include-tools", "--jsonl"],
+        );
         let explicit = fixtures::run(
             home,
             &[
@@ -127,6 +133,7 @@ fn preserves_opaque_session_references_and_explicit_agent_filters() {
                 session,
                 "--agent",
                 agent,
+                "--full",
                 "--include-tools",
                 "--jsonl",
             ],

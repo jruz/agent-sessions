@@ -4,6 +4,12 @@ use crate::core::conversation::messages::Role;
 use crate::core::events::model::{self, Content, Event};
 use crate::core::sessions;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Detail {
+    Compact,
+    Full,
+}
+
 pub fn escape(text: &str) -> String {
     text.chars()
         .flat_map(|ch| {
@@ -16,17 +22,20 @@ pub fn escape(text: &str) -> String {
         .collect()
 }
 
-fn json(event: &Event) -> serde_json::Value {
-    let common = serde_json::json!({
-        "reference": event.reference, "session": event.session, "agent": sessions::label(event.agent),
-        "project": event.project.as_ref().map(|path| path.to_string_lossy()), "time": event.time,
-    });
+fn show_output(detail: Detail, status: model::Status) -> bool {
+    detail == Detail::Full || status != model::Status::Success
+}
+
+fn json(event: &Event, detail: Detail) -> serde_json::Value {
     let specific = match &event.content {
         Content::Message { role, text } => {
             let role = match role {
                 Role::User => "user",
                 Role::Assistant => "agent",
             };
+            if detail == Detail::Compact {
+                return serde_json::json!({"role": role, "text": text});
+            }
             serde_json::json!({"kind": "message", "role": role, "text": text})
         }
         Content::Tool {
@@ -36,9 +45,20 @@ fn json(event: &Event) -> serde_json::Value {
             status,
             ..
         } => {
-            serde_json::json!({"kind": "tool", "tool": tool, "input": input, "output": output, "status": model::status_name(*status)})
+            let name = model::status_name(*status);
+            if detail == Detail::Full {
+                serde_json::json!({"kind": "tool", "tool": tool, "input": input, "output": output, "status": name})
+            } else if show_output(detail, *status) && output.is_some() {
+                return serde_json::json!({"tool": tool, "input": input, "status": name, "output": output});
+            } else {
+                return serde_json::json!({"tool": tool, "input": input, "status": name});
+            }
         }
     };
+    let common = serde_json::json!({
+        "reference": event.reference, "session": event.session, "agent": sessions::label(event.agent),
+        "project": event.project.as_ref().map(|path| path.to_string_lossy()), "time": event.time,
+    });
     let fields = [common, specific]
         .into_iter()
         .filter_map(|value| match value {
@@ -54,18 +74,36 @@ fn json(event: &Event) -> serde_json::Value {
     serde_json::Value::Object(fields)
 }
 
+fn use_color() -> bool {
+    std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none()
+}
+
+pub fn render_session(events: &[Event], jsonl: bool) -> String {
+    render_events(events, jsonl, Detail::Compact)
+}
+
 pub fn render(events: &[Event], jsonl: bool) -> String {
-    let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    render_events(events, jsonl, Detail::Full)
+}
+
+fn render_events(events: &[Event], jsonl: bool, detail: Detail) -> String {
+    let color = use_color();
     events
         .iter()
-        .map(|event| render_event(event, jsonl, color))
+        .map(|event| {
+            if jsonl {
+                return format!("{}\n", json(event, detail));
+            }
+            let content = render_content(&event.content, color, detail);
+            match detail {
+                Detail::Compact => content,
+                Detail::Full => format!("{}{content}", metadata(event)),
+            }
+        })
         .collect()
 }
 
-fn render_event(event: &Event, jsonl: bool, color: bool) -> String {
-    if jsonl {
-        return format!("{}\n", json(event));
-    }
+fn metadata(event: &Event) -> String {
     let project = match &event.project {
         Some(project) => crate::utils::output::path_text(project),
         None => "unknown".to_string(),
@@ -80,7 +118,11 @@ fn render_event(event: &Event, jsonl: bool, color: bool) -> String {
         event.session,
         sessions::label(event.agent),
     );
-    let content = match &event.content {
+    escape(&metadata)
+}
+
+fn render_content(content: &Content, color: bool, detail: Detail) -> String {
+    let content = match content {
         Content::Message { role, text } => {
             let speaker = match (role, color) {
                 (Role::User, true) => "\x1b[36mUser:\x1b[0m",
@@ -97,18 +139,20 @@ fn render_event(event: &Event, jsonl: bool, color: bool) -> String {
             status,
             ..
         } => {
-            let output = output.as_deref().map(escape);
-            let output = match output {
-                Some(output) => output,
-                None => "(no recorded output)".to_string(),
-            };
-            format!(
-                "Tool: {} [{}]\nInput:\n{}\nOutput:\n{output}",
+            let call = format!(
+                "Tool: {} [{}]\nInput:\n{}",
                 escape(tool),
                 model::status_name(*status),
                 escape(input)
-            )
+            );
+            match output {
+                Some(text) if show_output(detail, *status) => {
+                    format!("{call}\nOutput:\n{}", escape(text))
+                }
+                None if detail == Detail::Full => format!("{call}\nOutput:\n(no recorded output)"),
+                _ => call,
+            }
         }
     };
-    format!("{}{content}\n\n", escape(&metadata))
+    format!("{content}\n\n")
 }

@@ -85,7 +85,7 @@ fn opens_the_same_conversation_from_filtered_short_ids_and_full_references() {
         let full = events::text(row, "session");
         assert!(!short.is_empty() && short.len() < full.len());
         for selector in [short, full] {
-            let read = fixtures::run(home, &["read", selector, "--jsonl"]);
+            let read = fixtures::run(home, &["read", selector, "--full", "--jsonl"]);
             let messages = events::jsonl(&read);
             let first = messages.first().expect("first message");
             assert_eq!(events::text(first, "session"), full);
@@ -274,7 +274,10 @@ fn lists_and_reads_agy_sessions_with_project_from_history_and_ignores_chunks() {
     let short = events::text(row, "id");
     let full = events::text(row, "session");
     for selector in [short, full, id] {
-        let read = fixtures::run(home, &["read", selector, "--agent", "agy", "--jsonl"]);
+        let read = fixtures::run(
+            home,
+            &["read", selector, "--agent", "agy", "--full", "--jsonl"],
+        );
         let messages = events::jsonl(&read);
         assert_eq!(messages.len(), 4);
         assert_eq!(

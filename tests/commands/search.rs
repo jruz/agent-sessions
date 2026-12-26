@@ -113,7 +113,15 @@ fn finds_agy_tool_calls_pairs_parallel_results_and_inspects_events() {
     );
     let full = fixtures::run(
         home,
-        &["read", id, "--agent", "agy", "--include-tools", "--jsonl"],
+        &[
+            "read",
+            id,
+            "--agent",
+            "agy",
+            "--include-tools",
+            "--full",
+            "--jsonl",
+        ],
     );
     let all = events::jsonl(&full);
     assert_eq!(all.len(), 6);
