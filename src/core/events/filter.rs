@@ -38,7 +38,7 @@ pub struct Arguments {
     #[arg(
         long,
         value_name = "SESSION_REF",
-        help = "Search one session using its reference from search"
+        help = "Search one session by UUID, full reference, short ID, or numeric Pank ID"
     )]
     pub session: Option<String>,
     #[arg(

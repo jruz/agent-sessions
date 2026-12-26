@@ -12,8 +12,6 @@ pub enum Error {
     Reference,
     #[error(transparent)]
     Resolution(#[from] session::Error),
-    #[error("invalid session reference")]
-    Session,
     #[error("event reference not found or stale")]
     Stale,
 }
@@ -50,6 +48,11 @@ pub async fn read(
     agent: Option<sessions::Agent>,
     selected: Option<&str>,
 ) -> Result<(Vec<model::Event>, Vec<String>), Error> {
+    if let Some(id) = selected
+        && !digest(id)
+    {
+        return read_session(agent, id).await;
+    }
     read_events(agent, selected, false).await
 }
 
@@ -58,10 +61,7 @@ async fn read_events(
     selected: Option<&str>,
     required: bool,
 ) -> Result<(Vec<model::Event>, Vec<String>), Error> {
-    let short = required && selected.is_some_and(sessions::short_id);
-    if !short && selected.is_some_and(|session| !digest(session)) {
-        return Err(Error::Session);
-    }
+    let short = selected.is_some_and(sessions::short_id);
     let mut issues = Vec::new();
     let scope = if short { None } else { agent };
     let mut sources = sessions::sources(scope, &mut issues).await?;

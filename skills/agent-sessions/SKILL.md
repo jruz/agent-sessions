@@ -18,9 +18,11 @@ Use `--limit N` to change the result count. `--limit 0` removes the limit.
 Use `id` for a short reference or `session` for the full reference.
 Check the first message before choosing a session because the current one may appear first.
 
-Find conversations or tool calls:
+Search conversations or tool calls across all projects.
+Use `--session` with any ID accepted by `read` to search one session:
 
 ```sh
+agent-sessions search --session SHORT_ID --status error --jsonl
 agent-sessions search 'authentication bug' --jsonl
 agent-sessions search --command chrome-cli --jsonl
 agent-sessions search --status error --jsonl

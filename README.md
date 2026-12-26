@@ -52,10 +52,11 @@ Use the full `session` reference from JSON Lines for saved links.
 
 ## Search
 
-Find text in conversations and tool inputs and outputs:
+Search all projects or use `--session` with any ID accepted by `read`:
 
 ```sh
 agent-sessions search 'authentication bug'
+agent-sessions search --session SHORT_ID --status error
 ```
 
 Find command usage or failed tool calls:

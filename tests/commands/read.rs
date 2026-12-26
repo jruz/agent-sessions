@@ -51,6 +51,10 @@ fn reads_legacy_pank_ids_and_pairs_shell_results_without_a_timestamp() {
         assert_eq!(events::text(tool, "status"), "error");
         assert!(events::text(tool, "output").contains("Compilation failed"));
         assert_eq!(events::text(reply, "text"), "Needs a fix");
+        assert_eq!(
+            rows,
+            events::search(home, &["--session", id, "--agent", "pank"])
+        );
     }
     assert_eq!(events::search(home, &["--project", "scratch"]).len(), 0);
 }

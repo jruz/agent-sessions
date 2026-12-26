@@ -308,8 +308,15 @@ fn combines_filters_with_exact_normalized_projects_and_session_hashes() {
     );
     let first = rows.first().expect("Pi event");
     let session = events::text(first, "session");
-    assert!(!session.contains("11111111-1111-4111-8111-111111111111"));
-    assert_eq!(rows, events::search(home, &["--session", session]));
+    let listed = fixtures::run(home, &["list", "--all", "--agent", "pi", "--jsonl"]);
+    let sessions = events::rows(&listed);
+    let listed_session = events::one(&sessions);
+    let short = events::text(listed_session, "id");
+    let uuid = "11111111-1111-4111-8111-111111111111";
+    assert!(!session.contains(uuid));
+    for id in [session, short, uuid] {
+        assert_eq!(rows, events::search(home, &["--session", id]));
+    }
     let selected = events::search(
         home,
         &[
@@ -340,6 +347,21 @@ fn combines_filters_with_exact_normalized_projects_and_session_hashes() {
         events::search(home, &["--session", session, "--agent", "claude"]).len(),
         0
     );
+}
+
+#[test]
+fn rejects_a_uuid_when_the_recorded_session_id_does_not_match() {
+    let directory = events::home();
+    let home = directory.path();
+    let uuid = "11111111-1111-4111-8111-111111111111";
+    let other = events::PI
+        .1
+        .replace(uuid, "99999999-9999-4999-8999-999999999999");
+    fixtures::fixture(home, &[(events::PI.0, &other)]);
+    let output = fixtures::run(home, &["search", "--session", uuid, "--jsonl"]);
+    assert!(!output.status.success());
+    assert_eq!(binary::stdout(&output), "");
+    assert!(binary::stderr(&output).contains("does not confirm"));
 }
 
 #[test]
@@ -396,7 +418,7 @@ fn rejects_invalid_filters_and_reversed_time_ranges() {
         vec![
             "search",
             "--session",
-            "11111111-1111-4111-8111-111111111111",
+            "11111111-1111-4111-8111-11111111111z",
         ],
     ] {
         let output = fixtures::run(home, &arguments);
