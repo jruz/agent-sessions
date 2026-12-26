@@ -14,6 +14,10 @@ fix:
     just oxfmt::fmt-fix
     just rust::fix
 
+[positional-arguments]
+agent-usage *ARGS:
+    nu scripts/agent-usage.nu "$@"
+
 logs-read:
     nu scripts/logs.nu read
 
