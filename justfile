@@ -18,8 +18,9 @@ fix:
 agent-usage *ARGS:
     nu scripts/agent-usage.nu "$@"
 
-logs-read:
-    nu scripts/logs.nu read
+[positional-arguments]
+logs-read *ARGS:
+    nu scripts/logs.nu read "$@"
 
 logs-clear:
     nu scripts/logs.nu clear

@@ -19,13 +19,25 @@ def main []: nothing -> string {
     help main
 }
 
-def "main read" []: nothing -> string {
+def "main read" [--raw]: nothing -> nothing {
     let file = log-path
-    if ($file | path exists) {
-        open --raw $file
-    } else {
-        'No errors logged.'
+    if not ($file | path exists) {
+        print 'No errors logged.'
+        return
     }
+    if $raw {
+        print --no-newline (open --raw $file)
+        return
+    }
+
+    print (open --raw $file
+        | from json --objects
+        | uniq-by --count agent session line message cause
+        | sort-by --reverse count
+        | flatten value
+        | select count agent session line message cause
+        | update session { str substring 0..<8 }
+        | table --index false)
 }
 
 def "main clear" []: nothing -> nothing {
