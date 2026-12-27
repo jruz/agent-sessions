@@ -281,6 +281,14 @@ def tty-flags []: nothing -> list<string> {
     if (is-terminal --stdin) and (is-terminal --stdout) { [--tty] } else { [] }
 }
 
+def repository-mounts [root: path]: nothing -> list<string> {
+    let repository = (^git rev-parse --path-format=absolute --git-common-dir | str trim)
+    if ($repository | str starts-with $"($root)/") {
+        return []
+    }
+    [$repository] | bind-mounts --readonly
+}
+
 def run-sandbox [request: record]: record -> nothing {
     let project = $in
     let root = $project.root
@@ -306,6 +314,7 @@ def run-sandbox [request: record]: record -> nothing {
         --env REVISION
         --mount $"type=bind,src=($root),dst=/app"
         --workdir $"/app/($relative)"
+        ...(repository-mounts $root)
         ...($caches | bind-mounts)
         ...(runtime-env $runtime)
         ...($config | configured-mounts $root)
