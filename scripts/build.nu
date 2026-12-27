@@ -31,6 +31,15 @@ def build-command [build: record]: nothing -> string {
 }
 
 
+def repository-volumes []: nothing -> list<string> {
+    let repository = (^git rev-parse --path-format=absolute --git-common-dir | str trim)
+    if ($repository | str starts-with $"(pwd)/") {
+        return []
+    }
+    [--volume $"($repository):($repository):ro"]
+}
+
+
 def run-build [build: record]: nothing -> nothing {
     log info $"building ($build.name) for ($build.targets | length) targets with profile ($build.profile)"
     let cache_prefix = $"($build.name)-release"
@@ -48,6 +57,7 @@ def run-build [build: record]: nothing -> nothing {
         --tmpfs /tmp:exec
         --tmpfs $env.HOME
         --volume $"(pwd):/app"
+        ...(repository-volumes)
         --volume $"($cache_prefix)-rustup:/usr/local/rustup:nocopy"
         --volume $"($cache_prefix)-registry:/usr/local/cargo/registry:nocopy"
         --volume $"($cache_prefix)-git:/usr/local/cargo/git:nocopy"
