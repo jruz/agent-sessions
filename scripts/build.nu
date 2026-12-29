@@ -12,7 +12,6 @@ def select-targets [target: string]: nothing -> list<record> {
 
 def build-command [build: record]: nothing -> string {
     let triples = $build.targets | each {|target| $"($target.arch)-($target.os)" }
-    let install_targets = $triples | str join ','
     let build_targets = $triples | each {|triple| $"--target ($triple)" } | str join ' '
     let copies = $build.targets | each {|target|
         let source = $"/build-cache/($target.arch)-($target.os)/($build.profile)/($build.name)"
@@ -24,19 +23,37 @@ def build-command [build: record]: nothing -> string {
         $"mkdir --parents ($DIST_DIR)"
         'exec 9>/build-cache/build.lock'
         'flock 9'
-        $"flock /usr/local/rustup/install.lock rustup toolchain install ($build.toolchain) --profile minimal --no-self-update --target ($install_targets)"
         $"cargo zigbuild --locked --profile ($build.profile) ($build_targets)"
         ...$copies
     ] | str join (char newline)
 }
 
 
-def repository-volumes []: nothing -> list<string> {
-    let repository = (^git rev-parse --path-format=absolute --git-common-dir | str trim)
-    if ($repository | str starts-with $"(pwd)/") {
-        return []
+def toolchain-recipe []: nothing -> string {
+    let targets = $TARGETS | each {|target| $"($target.arch)-($target.os)" } | str join ','
+    [
+        $"FROM ($BUILD_IMAGE)"
+        'ARG TOOLCHAIN'
+        'ENV RUSTUP_HOME=/opt/rustup RUSTUP_TOOLCHAIN=$TOOLCHAIN'
+        $'RUN rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update --target ($targets)'
+    ] | str join (char newline)
+}
+
+
+def prepare-image [image: string, toolchain: string, recipe: string]: nothing -> nothing {
+    let existing = ^podman images --quiet $image
+    if ($existing | str trim | is-not-empty) {
+        return
     }
-    [--volume $"($repository):($repository):ro"]
+    log info $"preparing ($image)"
+    let lock = $env.HOME | path join '.release-toolchain.lock'
+    let prepare = '
+        podman image exists "$1" && exit 0
+        status=$?
+        if [ "$status" != 1 ]; then exit "$status"; fi
+        exec podman build --pull=missing --file - --tag "$1" --build-arg "TOOLCHAIN=$2"
+    '
+    $recipe | ^flock $lock sh -c $prepare prepare-image $image $toolchain
 }
 
 
@@ -45,31 +62,18 @@ def run-build [build: record]: nothing -> nothing {
     let cache_prefix = $"($build.name)-release"
     let image_key = $BUILD_IMAGE | hash sha256 | str substring 0..11
     let target_volume = $"($cache_prefix)-target-($build.toolchain)-($image_key)"
-    let uid = (^id --user | str trim)
-    let gid = (^id --group | str trim)
-    (^podman run
-        --rm
-        --userns keep-id
-        --user $"($uid):($gid)"
-        --read-only
-        --cap-drop ALL
-        --security-opt no-new-privileges
-        --tmpfs /tmp:exec
-        --tmpfs $env.HOME
-        --volume $"(pwd):/app"
-        ...(repository-volumes)
-        --volume $"($cache_prefix)-rustup:/usr/local/rustup:nocopy"
+    let recipe = toolchain-recipe
+    let key = $recipe | hash sha256 | str substring 0..15
+    let image = $"localhost/release-rust:($build.toolchain)-($key)"
+    prepare-image $image $build.toolchain $recipe
+    $env.SANDBOX_RELEASE_IMAGE = $image
+    (^sandbox
         --volume $"($cache_prefix)-registry:/usr/local/cargo/registry:nocopy"
         --volume $"($cache_prefix)-git:/usr/local/cargo/git:nocopy"
         --volume $"($target_volume):/build-cache:nocopy"
-        --workdir /app
-        --env REVISION
-        --env $"HOME=($env.HOME)"
-        --env TMPDIR=/tmp
-        --env $"RUSTUP_TOOLCHAIN=($build.toolchain)"
         --env CARGO_TARGET_DIR=/build-cache
         --env XDG_CACHE_HOME=/build-cache/cache
-        $BUILD_IMAGE
+        -- release
         bash -c (build-command $build))
 }
 
