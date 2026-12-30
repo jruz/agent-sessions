@@ -40,7 +40,8 @@ def toolchain-recipe []: nothing -> string {
 }
 
 
-def prepare-image [image: string, toolchain: string, recipe: string]: nothing -> nothing {
+def prepare-image [image: string, toolchain: string]: string -> nothing {
+    let recipe = $in
     let existing = ^podman images --quiet $image
     if ($existing | str trim | is-not-empty) {
         return
@@ -65,7 +66,7 @@ def run-build [build: record]: nothing -> nothing {
     let recipe = toolchain-recipe
     let key = $recipe | hash sha256 | str substring 0..15
     let image = $"localhost/release-rust:($build.toolchain)-($key)"
-    prepare-image $image $build.toolchain $recipe
+    $recipe | prepare-image $image $build.toolchain
     $env.SANDBOX_RELEASE_IMAGE = $image
     (^sandbox
         --volume $"($cache_prefix)-registry:/usr/local/cargo/registry:nocopy"

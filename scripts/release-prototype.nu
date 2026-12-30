@@ -1,4 +1,7 @@
-def main [volume: string, image: string]: nothing -> nothing {
+def main [
+    volume: string # Podman volume containing the Rust toolchain
+    image: string # destination image tag
+]: nothing -> nothing {
     let source = (^podman volume inspect --format '{{.Mountpoint}}' $volume)
     let recipe = [
         'FROM docker.io/messense/cargo-zigbuild:0.24.1'

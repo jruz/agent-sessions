@@ -1,4 +1,7 @@
 #!/bin/sh
 set -eu
+
+git_local_vars=$(git rev-parse --local-env-vars)
+unset $git_local_vars
 just check
 just test
