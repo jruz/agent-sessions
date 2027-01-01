@@ -7,6 +7,7 @@ steps:
   - name: CHECK
     image: bash
     environment:
+      CI_CARGO_CACHE: /var/lib/woodpecker/.cache/woodpecker
       REVISION: ${CI_COMMIT_SHA}
     commands:
       - nix develop --no-update-lock-file --command nu scripts/ci-check.nu
