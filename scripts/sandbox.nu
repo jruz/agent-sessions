@@ -183,6 +183,9 @@ def cache-dirs [runtime: string]: nothing -> list<path> {
 }
 
 def cargo-target-mount []: nothing -> list<string> {
+    if 'SANDBOX_CARGO_VOLUME' in $env {
+        return [--volume $"($env.SANDBOX_CARGO_VOLUME):/app/target/docker:nocopy"]
+    }
     if 'SANDBOX_CARGO_TARGET' not-in $env {
         return []
     }
